@@ -57,6 +57,9 @@ app.post('/pay', async (req, res) => {
   if (!name || !phone || !amount || !giftId) {
     return res.status(400).json({ success: false, error: 'Missing required fields' });
   }
+  if (Number(amount) < 50) {
+    return res.status(400).json({ success: false, error: 'Minimum contribution is KES 50' });
+  }
 
   let tel = String(phone).replace(/\D/g, '');
   if (tel.startsWith('0')) tel = '254' + tel.slice(1);
