@@ -75,7 +75,7 @@
 
   <div class="card" id="loginCard">
     <h2>🔐 Admin login</h2>
-    <div class="sub">Sign in with your Firebase admin email and password.</div>
+    <div class="sub">Sign in with your Firebase email and password to edit data.</div>
     <div class="login-row">
       <input class="input" type="email" id="adminEmail" placeholder="you@example.com" autocomplete="username"/>
       <input class="input" type="password" id="adminPassword" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter') login()"/>
@@ -138,7 +138,7 @@ function toast(msg) {
 function showError(e) {
   let msg = e && e.message ? e.message : String(e);
   if (e && e.code === 'permission-denied') {
-    msg = 'Firebase denied access. This account needs the admin custom claim.';
+    msg = 'Firebase denied access. Make sure you are signed in.';
   }
   const notice = document.getElementById('apiNotice');
   if (notice) notice.innerHTML = '<div class="notice">⚠️ ' + escHtml(msg) + '</div>';
