@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Daughty — Admin Panel 💕</title>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<script src="gifts.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+  :root {
+    --pink: #f472b6; --hot-pink: #ec4899; --deep-pink: #db2777;
+    --soft-pink: #fce7f3; --lavender: #c4b5fd; --cream: #fff8f9;
+    --text: #4a1942; --text-light: #9d6b93; --mint: #a7f3d0;
+    --shadow: 0 8px 32px rgba(236,72,153,0.18); --radius: 20px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Nunito', sans-serif; background: var(--cream); color: var(--text); padding: 24px 16px 60px; }
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+    background: radial-gradient(circle at 10% 10%, rgba(244,114,182,0.14), transparent 40%),
+                radial-gradient(circle at 90% 20%, rgba(196,181,253,0.16), transparent 40%);
+  }
+  .wrap { max-width: 940px; margin: 0 auto; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+  .top h1 { font-family: 'Great Vibes', cursive; font-size: 3rem; color: var(--deep-pink); font-weight: 400; }
+  .back { text-decoration: none; color: var(--deep-pink); font-weight: 800; font-size: 0.85rem; background: white; padding: 10px 18px; border-radius: 30px; box-shadow: var(--shadow); }
+  .card { background: white; border-radius: 26px; padding: 26px; box-shadow: var(--shadow); border: 2px solid rgba(244,114,182,0.12); margin-bottom: 22px; }
+  .card h2 { font-size: 1.2rem; color: var(--deep-pink); margin-bottom: 6px; }
+  .sub { font-size: 0.82rem; color: var(--text-light); margin-bottom: 20px; font-weight: 600; }
+  .btn { border: none; border-radius: 30px; padding: 11px 22px; font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 0.88rem; cursor: pointer; color: white; background: linear-gradient(135deg, var(--hot-pink), var(--lavender)); transition: opacity 0.2s, transform 0.2s; }
+  .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+  .btn.small { padding: 7px 14px; font-size: 0.78rem; }
+  .btn.ghost { background: white; color: var(--text-light); border: 2px solid var(--soft-pink); }
+  .btn.danger { background: linear-gradient(135deg, #fb7185, #e11d48); }
+  .input { width: 100%; padding: 11px 14px; border: 2px solid rgba(244,114,182,0.25); border-radius: 14px; font-family: 'Nunito', sans-serif; font-size: 0.9rem; color: var(--text); background: var(--cream); outline: none; }
+  .input:focus { border-color: var(--pink); background: white; }
+  input[type="number"] { width: 100px; }
+  .login-row { display: flex; gap: 10px; max-width: 620px; flex-wrap: wrap; }
+  .login-row .input { flex: 1 1 180px; }
+  .slides { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 700px) { .slides { grid-template-columns: 1fr; } }
+  .slide { border: 2px solid var(--soft-pink); border-radius: var(--radius); padding: 12px; }
+  .slide img { width: 100%; height: 150px; object-fit: cover; border-radius: 12px; background: #1a0a16; display: block; margin-bottom: 10px; }
+  .slide .label { font-weight: 800; font-size: 0.82rem; margin-bottom: 8px; }
+  .slide .input { font-size: 0.78rem; padding: 8px; }
+  .slide-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .msg { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 16px; background: linear-gradient(135deg, var(--soft-pink), #ede9fe); margin-bottom: 10px; }
+  .msg-main { flex: 1; min-width: 0; }
+  .msg-name { font-weight: 800; color: var(--deep-pink); font-size: 0.88rem; }
+  .msg-text { font-size: 0.88rem; line-height: 1.45; word-break: break-word; }
+  .msg-time { font-size: 0.72rem; color: var(--text-light); margin-top: 4px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 620px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--soft-pink); font-size: 0.84rem; vertical-align: middle; }
+  th { color: var(--text-light); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.5px; }
+  .gift-name-cell { font-weight: 800; }
+  .gift-name-cell small { display: block; color: var(--text-light); font-weight: 600; }
+  .bar { height: 6px; border-radius: 10px; background: var(--soft-pink); overflow: hidden; min-width: 90px; }
+  .bar > span { display: block; height: 100%; border-radius: 10px; background: linear-gradient(90deg, var(--pink), var(--lavender)); }
+  .pct { font-size: 0.72rem; color: var(--text-light); font-weight: 700; margin-top: 4px; }
+  .notice { background: #fff3cd; border: 2px solid #f59e0b; color: #854d0e; border-radius: 14px; padding: 12px 14px; font-size: 0.82rem; font-weight: 700; margin-bottom: 14px; }
+  .toast { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(120px); background: #065f46; color: white; padding: 13px 24px; border-radius: 30px; font-weight: 800; font-size: 0.9rem; z-index: 99; transition: transform 0.35s ease; box-shadow: 0 8px 24px rgba(6,95,70,0.3); }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .logout-row { display: flex; justify-content: flex-end; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Daughty Admin 💕</h1>
+    <a class="back" href="index.html">← Back to birthday site</a>
+  </div>
+
+  <div class="card" id="loginCard">
+    <h2>🔐 Admin login</h2>
+    <div class="sub">Sign in with your Firebase admin email and password.</div>
+    <div class="login-row">
+      <input class="input" type="email" id="adminEmail" placeholder="you@example.com" autocomplete="username"/>
+      <input class="input" type="password" id="adminPassword" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter') login()"/>
+      <button class="btn" id="loginBtn" onclick="login()">Log in</button>
+    </div>
+  </div>
+
+  <div id="panel" style="display:none;">
+    <div class="card">
+      <h2>🌠 Moving photos (3 slides)</h2>
+      <div class="sub">Upload a JPG, PNG or WEBP image. It is resized and saved automatically.</div>
+      <div class="slides" id="slides"></div>
+    </div>
+
+    <div class="card">
+      <h2>💌 Birthday wishes</h2>
+      <div class="sub">Messages posted on the home page. Delete any one you don't want.</div>
+      <div id="msgNotice"></div>
+      <div id="messageList"><div class="sub">Loading…</div></div>
+    </div>
+
+    <div class="card">
+      <h2>🎁 Gift amounts & progress</h2>
+      <div class="sub">Edit each gift's target amount and the contributed amount used by its progress bar. Leave contributed blank to use the real payment total.</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Gift</th><th>Target (KSH)</th><th>Contributed (KSH)</th><th>Progress</th></tr></thead>
+          <tbody id="giftRows"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:18px;"><button class="btn" id="saveGiftsBtn" onclick="saveGifts()">Save gift amounts</button></div>
+    </div>
+
+    <div class="logout-row"><button class="btn ghost" onclick="logout()">Log out</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast">✅ Done!</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const API_BASE = window.location.origin;
+const auth = getAuth(initializeApp(window.FIREBASE_CONFIG));
+let carouselState = (window.DEFAULT_CAROUSEL || []).slice();
+
+function escHtml(str) {
+  return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3200);
+}
+async function api(url, options) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in first');
+  const token = await user.getIdToken();
+  const opts = Object.assign({ credentials: 'same-origin' }, options || {});
+  opts.headers = Object.assign({ Authorization: 'Bearer ' + token }, (options && options.headers) || {});
+  const resp = await fetch(API_BASE + url, opts);
+  let data = {};
+  try { data = await resp.json(); } catch (e) {}
+  if (!resp.ok || data.success === false) throw new Error(data.error || ('Request failed: ' + resp.status));
+  return data;
+}
+function jsonBody(obj) {
+  return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) };
+}
+function authError(e) {
+  const messages = {
+    'auth/invalid-email': 'Invalid email address',
+    'auth/user-not-found': 'No account with that email',
+    'auth/wrong-password': 'Wrong password',
+    'auth/invalid-credential': 'Wrong email or password',
+    'auth/too-many-requests': 'Too many attempts — try again later',
+  };
+  return messages[e.code] || e.message;
+}
+
+async function login() {
+  const btn = document.getElementById('loginBtn');
+  const email = document.getElementById('adminEmail').value.trim();
+  const password = document.getElementById('adminPassword').value;
+  if (!email || !password) { toast('⚠️ Enter your email and password'); return; }
+  btn.disabled = true;
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    document.getElementById('adminPassword').value = '';
+  } catch (e) { toast('❌ ' + authError(e)); }
+  btn.disabled = false;
+}
+async function logout() {
+  await signOut(auth);
+  toast('👋 Signed out');
+}
+onAuthStateChanged(auth, user => {
+  if (user) showPanel();
+  else {
+    document.getElementById('panel').style.display = 'none';
+    document.getElementById('loginCard').style.display = 'block';
+  }
+});
+function showPanel() {
+  document.getElementById('loginCard').style.display = 'none';
+  document.getElementById('panel').style.display = 'block';
+  loadSlides();
+  loadMessages();
+  loadGifts();
+}
+
+// ── Carousel images ──
+function renderSlides() {
+  const host = document.getElementById('slides');
+  host.innerHTML = carouselState.map((src, i) => `
+    <div class="slide">
+      <div class="label">Slide ${i + 1}</div>
+      <img id="slidePreview${i}" src="${escHtml(src)}" alt="Slide ${i + 1}" onerror="this.style.opacity='0.3';"/>
+      <input class="input" type="file" accept="image/jpeg,image/png,image/webp" id="slideFile${i}"/>
+      <div class="slide-actions">
+        <button class="btn small" onclick="uploadSlide(${i})">Upload</button>
+        <button class="btn small ghost" onclick="resetSlide(${i})">Default</button>
+      </div>
+    </div>
+  `).join('');
+}
+async function loadSlides() {
+  try {
+    const data = await api('/api/site-config');
+    if (Array.isArray(data.carousel) && data.carousel.length === 3) carouselState = data.carousel;
+  } catch (e) {}
+  renderSlides();
+}
+async function compressImage(file) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
+  const maxWidth = 1400;
+  const scale = Math.min(1, maxWidth / img.width);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(img.width * scale));
+  canvas.height = Math.max(1, Math.round(img.height * scale));
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  URL.revokeObjectURL(url);
+  return canvas.toDataURL('image/jpeg', 0.76);
+}
+async function uploadSlide(index) {
+  const fileInput = document.getElementById('slideFile' + index);
+  const file = fileInput.files && fileInput.files[0];
+  if (!file) { toast('⚠️ Choose an image first'); return; }
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast('⚠️ Use JPG, PNG or WEBP'); return; }
+  if (file.size > 12 * 1024 * 1024) { toast('⚠️ Image is too large'); return; }
+  toast('⏳ Uploading…');
+  try {
+    const src = await compressImage(file);
+    const data = await api('/api/admin/carousel', jsonBody({ index, src }));
+    carouselState = data.carousel;
+    renderSlides();
+    toast('✅ Slide ' + (index + 1) + ' updated');
+  } catch (e) { toast('❌ ' + e.message); }
+}
+async function resetSlide(index) {
+  try {
+    const data = await api('/api/admin/carousel', jsonBody({ index, reset: true }));
+    carouselState = data.carousel;
+    renderSlides();
+    toast('↩️ Slide ' + (index + 1) + ' reset');
+  } catch (e) { toast('❌ ' + e.message); }
+}
+
+// ── Messages ──
+async function loadMessages() {
+  const host = document.getElementById('messageList');
+  try {
+    const data = await api('/api/admin/messages');
+    document.getElementById('msgNotice').innerHTML = data.demo
+      ? '<div class="notice">Firebase is not connected on the server, so no saved messages can be listed here.</div>' : '';
+    if (!data.messages.length) {
+      host.innerHTML = '<div class="sub">No messages yet.</div>';
+      return;
+    }
+    host.innerHTML = data.messages.map(m => {
+      const when = m.createdAt ? new Date(m.createdAt).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Just now';
+      return `
+        <div class="msg">
+          <div class="msg-main">
+            <div class="msg-name">💗 ${escHtml(m.name)}</div>
+            <div class="msg-text">${escHtml(m.text)}</div>
+            <div class="msg-time">🕐 ${escHtml(when)}</div>
+          </div>
+          <button class="btn small danger" onclick="deleteMessage('${escHtml(m.id)}')">Delete</button>
+        </div>`;
+    }).join('');
+  } catch (e) { host.innerHTML = '<div class="notice">❌ ' + escHtml(e.message) + '</div>'; }
+}
+async function deleteMessage(id) {
+  if (!confirm('Delete this birthday wish?')) return;
+  try {
+    await api('/api/admin/messages/' + encodeURIComponent(id), { method: 'DELETE' });
+    toast('🗑️ Message deleted');
+    loadMessages();
+  } catch (e) { toast('❌ ' + e.message); }
+}
+
+// ── Gifts ──
+function updateRowPreview(input) {
+  const row = input.closest('tr');
+  const price = Number(row.querySelector('[data-field="price"]').value) || 0;
+  const raised = Number(row.querySelector('[data-field="raised"]').value) || 0;
+  const pct = price > 0 ? Math.min(100, Math.round((raised / price) * 100)) : 0;
+  row.querySelector('.bar > span').style.width = pct + '%';
+  row.querySelector('.pct').textContent = pct + '% funded';
+}
+async function loadGifts() {
+  const host = document.getElementById('giftRows');
+  try {
+    const data = await api('/api/admin/gifts');
+    host.innerHTML = data.gifts.map(g => {
+      const pct = g.price > 0 ? Math.min(100, Math.round((g.raised / g.price) * 100)) : 0;
+      const raisedValue = g.raisedOverride === null ? '' : g.raisedOverride;
+      return `
+        <tr data-id="${escHtml(g.id)}">
+          <td class="gift-name-cell">${escHtml(g.name)}<small>Actual payments: KSH ${Number(g.contributed).toLocaleString()}</small></td>
+          <td><input class="input" type="number" min="0" data-field="price" value="${Number(g.price)}" oninput="updateRowPreview(this)"/></td>
+          <td><input class="input" type="number" min="0" data-field="raised" placeholder="${Number(g.contributed)}" value="${escHtml(raisedValue)}" oninput="updateRowPreview(this)"/></td>
+          <td><div class="bar"><span style="width:${pct}%"></span></div><div class="pct">${pct}% funded</div></td>
+        </tr>`;
+    }).join('');
+  } catch (e) { host.innerHTML = '<tr><td colspan="4">❌ ' + escHtml(e.message) + '</td></tr>'; }
+}
+async function saveGifts() {
+  const btn = document.getElementById('saveGiftsBtn');
+  const giftPrices = {};
+  const giftRaised = {};
+  document.querySelectorAll('#giftRows tr[data-id]').forEach(row => {
+    const id = row.getAttribute('data-id');
+    giftPrices[id] = row.querySelector('[data-field="price"]').value;
+    giftRaised[id] = row.querySelector('[data-field="raised"]').value;
+  });
+  btn.disabled = true;
+  try {
+    await api('/api/admin/gifts', jsonBody({ giftPrices, giftRaised }));
+    toast('✅ Gift amounts saved');
+    loadGifts();
+  } catch (e) { toast('❌ ' + e.message); }
+  btn.disabled = false;
+}
+
+Object.assign(window, { login, logout, uploadSlide, resetSlide, deleteMessage, updateRowPreview, saveGifts });
+</script>
+</body>
+</html>
