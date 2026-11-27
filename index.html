@@ -16,23 +16,30 @@
   import { getFirestore, collection, addDoc, onSnapshot, doc, setDoc, updateDoc, increment, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js";
 
-  const app = initializeApp(window.FIREBASE_CONFIG);
-  const db = getFirestore(app);
-  try { getAnalytics(app); } catch (e) { console.warn('[Analytics]', e.message); }
+  try {
+    if (!window.FIREBASE_CONFIG) throw new Error('firebase-config.js did not load');
+    const app = initializeApp(window.FIREBASE_CONFIG);
+    const db = getFirestore(app);
+    try { getAnalytics(app); } catch (e) { console.warn('[Analytics]', e.message); }
 
-  window._db = db;
-  window._addDoc = addDoc;
-  window._onSnapshot = onSnapshot;
-  window._collection = collection;
-  window._doc = doc;
-  window._updateDoc = updateDoc;
-  window._setDoc = setDoc;
-  window._increment = increment;
-  window._query = query;
-  window._orderBy = orderBy;
-  window._serverTimestamp = serverTimestamp;
-  window._firebaseReady = true;
-  window.dispatchEvent(new Event('firebaseReady'));
+    window._db = db;
+    window._addDoc = addDoc;
+    window._onSnapshot = onSnapshot;
+    window._collection = collection;
+    window._doc = doc;
+    window._updateDoc = updateDoc;
+    window._setDoc = setDoc;
+    window._increment = increment;
+    window._query = query;
+    window._orderBy = orderBy;
+    window._serverTimestamp = serverTimestamp;
+    window._firebaseReady = true;
+    window.dispatchEvent(new Event('firebaseReady'));
+  } catch (e) {
+    console.error('[Firebase init]', e);
+    window._firebaseError = e.message;
+    window.dispatchEvent(new CustomEvent('firebaseError', { detail: e.message }));
+  }
 </script>
 
 <style>
@@ -745,6 +752,7 @@
         <div id="mpesaRefWrap" style="margin-top:10px;display:none;">
           M-Pesa ref: <span class="pay-mpesa-ref" id="mpesaRef">-</span>
         </div>
+        <div id="saveStatus" style="margin-top:10px;font-size:0.82rem;font-weight:800;display:none;"></div>
         <button class="send-btn" style="margin-top:20px;width:100%;" onclick="closeModal()">Close 🎀</button>
       </div>
     </div>
@@ -1027,16 +1035,28 @@ function showToast(msg) {
 // ===================== FIREBASE / DEMO SWITCH =====================
 let useFirebase = false;
 
+function showFirebaseError(msg) {
+  const notice = document.getElementById('firebaseNotice');
+  if (!notice) return;
+  notice.style.display = 'block';
+  notice.innerHTML = '⚠️ <strong>Firebase issue:</strong> ' + msg;
+}
+
 window.addEventListener('firebaseReady', () => {
   useFirebase = true;
   initFirebaseListeners();
   loadSiteConfig();
 });
 
+window.addEventListener('firebaseError', (e) => {
+  useFirebase = false;
+  showFirebaseError(e.detail || 'Firebase failed to load.');
+});
+
 // Start in demo mode after 2s if firebase not ready
 setTimeout(() => {
   if (!useFirebase) {
-    document.getElementById('firebaseNotice').style.display = 'block';
+    showFirebaseError(window._firebaseError || 'Firebase did not connect. Contributions are only saved in this browser.');
     renderDemoMessages();
     renderDemoContribs();
   }
@@ -1243,7 +1263,7 @@ function initFirebaseListeners() {
 }
 
 // ===================== PAYHERO CONFIG =====================
-// Use the same origin as the website so API requests go to this Render service.
+// Deployed sites call the Render API; localhost uses the local server.
 const API_BASE = window.API_BASE || window.location.origin;
 
 // ===================== ADMIN-CONTROLLED SITE SETTINGS =====================
@@ -1355,7 +1375,15 @@ function startPolling(reference, name, gift, amount) {
       if (status === 'SUCCESS') {
         clearInterval(pollTimer);
         // Record who contributed and for which gift, directly in Firestore.
-        await recordContribution(name, amount, gift, data.mpesaRef, reference);
+        const saved = await recordContribution(name, amount, gift, data.mpesaRef, reference);
+        const statusEl = document.getElementById('saveStatus');
+        statusEl.style.display = 'block';
+        statusEl.style.color = saved === 'firebase' ? '#065f46' : '#b45309';
+        statusEl.textContent = saved === 'firebase'
+          ? '✅ Saved to the guestbook'
+          : saved === 'demo'
+            ? '⚠️ Saved only in this browser — Firebase not connected'
+            : '⚠️ Could not save to Firebase — see the notice below';
         // Show success screen
         if (data.mpesaRef) {
           document.getElementById('mpesaRef').textContent = data.mpesaRef;
@@ -1403,12 +1431,13 @@ function startPolling(reference, name, gift, amount) {
 async function recordContribution(name, amount, gift, mpesaRef, reference) {
   const giftId   = gift ? gift.id : activeGiftId;
   const giftName = (gift && gift.name) || giftId;
-  if (!useFirebase) {
+  if (!useFirebase || !window._db || !window._setDoc) {
+    showFirebaseError(window._firebaseError || 'Firebase not connected — saved only in this browser.');
     DEMO_CONTRIBS.unshift({ name, gift: giftName, amount });
     giftRaised[giftId] = (giftRaised[giftId] || 0) + amount;
     renderGiftGrid();
     renderDemoContribs();
-    return;
+    return 'demo';
   }
   const now = new Date();
   const timeStr = now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })
@@ -1424,9 +1453,13 @@ async function recordContribution(name, amount, gift, mpesaRef, reference) {
       time:     timeStr,
       createdAt: window._serverTimestamp(),
     });
+    return 'firebase';
   } catch (e) {
+    const detail = e.code ? e.code + ': ' + e.message : e.message;
     console.error('[firestore] contribution write failed:', e);
+    showFirebaseError(detail + '. Publish firestore.rules in the Firebase Console.');
     showToast('⚠️ Payment confirmed, but saving the contributor list failed.');
+    return 'failed';
   }
 }
 
