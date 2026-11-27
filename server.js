@@ -60,8 +60,8 @@ app.post('/pay', async (req, res) => {
 
   let tel = String(phone).replace(/\D/g, '');
   if (tel.startsWith('0')) tel = '254' + tel.slice(1);
-  if (!/^2547\d{8}$/.test(tel)) {
-    return res.status(400).json({ success: false, error: 'Enter a valid Safaricom number e.g. 0712345678' });
+  if (!/^254[17]\d{8}$/.test(tel)) {
+    return res.status(400).json({ success: false, error: 'Enter a valid Safaricom number e.g. 0712345678 or 0111234567' });
   }
 
   const reference   = 'BDAY-' + Date.now();
