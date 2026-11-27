@@ -8,11 +8,12 @@
 <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
 <script src="gifts.js"></script>
 <script src="firebase-config.js"></script>
+<script src="api-config.js"></script>
 
 <!-- Firebase SDK -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, increment, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, addDoc, onSnapshot, doc, setDoc, updateDoc, increment, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js";
 
   const app = initializeApp(window.FIREBASE_CONFIG);
@@ -25,6 +26,7 @@
   window._collection = collection;
   window._doc = doc;
   window._updateDoc = updateDoc;
+  window._setDoc = setDoc;
   window._increment = increment;
   window._query = query;
   window._orderBy = orderBy;
@@ -1028,6 +1030,7 @@ let useFirebase = false;
 window.addEventListener('firebaseReady', () => {
   useFirebase = true;
   initFirebaseListeners();
+  loadSiteConfig();
 });
 
 // Start in demo mode after 2s if firebase not ready
@@ -1241,7 +1244,7 @@ function initFirebaseListeners() {
 
 // ===================== PAYHERO CONFIG =====================
 // Use the same origin as the website so API requests go to this Render service.
-const API_BASE = window.location.origin;
+const API_BASE = window.API_BASE || window.location.origin;
 
 // ===================== ADMIN-CONTROLLED SITE SETTINGS =====================
 function getGiftPrice(gift) {
@@ -1261,21 +1264,25 @@ function applySiteConfig() {
   });
   renderGiftGrid();
 }
-async function loadSiteConfig() {
-  try {
-    const resp = await fetch(`${API_BASE}/api/site-config`);
-    if (!resp.ok) return;
-    const data = await resp.json();
-    if (data.success === false) return;
-    if (Array.isArray(data.carousel) && data.carousel.length === 3) siteConfig.carousel = data.carousel;
+function loadSiteConfig() {
+  const db = window._db;
+  if (!db) return;
+  window._onSnapshot(window._doc(db, 'siteConfig', 'main'), snap => {
+    const data = snap.data() || {};
     siteConfig.giftPrices = data.giftPrices || {};
     siteConfig.giftRaised = data.giftRaised || {};
     applySiteConfig();
-  } catch (e) {
-    console.warn('[config] using default settings:', e.message);
+  }, e => console.warn('[config]', e.message));
+  for (let i = 1; i <= 3; i++) {
+    window._onSnapshot(window._doc(db, 'carouselImages', 'slide' + i), snap => {
+      const data = snap.data();
+      if (data && data.src) {
+        siteConfig.carousel[i - 1] = data.src;
+        applySiteConfig();
+      }
+    }, e => console.warn('[config]', e.message));
   }
 }
-loadSiteConfig();
 
 // ===================== STEP HELPERS =====================
 function showStep(id) {
@@ -1347,8 +1354,8 @@ function startPolling(reference, name, gift, amount) {
 
       if (status === 'SUCCESS') {
         clearInterval(pollTimer);
-        // The server records contributions in Firestore; only demo mode needs a local write.
-        if (!useFirebase) await recordContribution(name, amount, gift, data.mpesaRef);
+        // Record who contributed and for which gift, directly in Firestore.
+        await recordContribution(name, amount, gift, data.mpesaRef, reference);
         // Show success screen
         if (data.mpesaRef) {
           document.getElementById('mpesaRef').textContent = data.mpesaRef;
@@ -1393,25 +1400,33 @@ function startPolling(reference, name, gift, amount) {
 }
 
 // ===================== RECORD CONTRIBUTION IN FIRESTORE =====================
-async function recordContribution(name, amount, gift, mpesaRef) {
+async function recordContribution(name, amount, gift, mpesaRef, reference) {
+  const giftId   = gift ? gift.id : activeGiftId;
+  const giftName = (gift && gift.name) || giftId;
   if (!useFirebase) {
-    DEMO_CONTRIBS.unshift({ name, gift: gift?.name || activeGiftId, amount });
-    giftRaised[activeGiftId] = (giftRaised[activeGiftId] || 0) + amount;
+    DEMO_CONTRIBS.unshift({ name, gift: giftName, amount });
+    giftRaised[giftId] = (giftRaised[giftId] || 0) + amount;
     renderGiftGrid();
     renderDemoContribs();
     return;
   }
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })
+                + ' ' + now.toLocaleDateString('en-KE', { day: '2-digit', month: 'short' });
   try {
-    await window._addDoc(window._collection(window._db, 'contributions'), {
+    await window._setDoc(window._doc(window._db, 'contributions', reference), {
       name,
-      amount,
-      giftId:    activeGiftId,
-      giftName:  gift?.name || activeGiftId,
-      mpesaRef:  mpesaRef || null,
+      amount:   Number(amount),
+      giftId,
+      giftName,
+      mpesaRef: mpesaRef || null,
+      extRef:   reference,
+      time:     timeStr,
       createdAt: window._serverTimestamp(),
     });
-  } catch(e) {
-    console.error('[firestore]', e);
+  } catch (e) {
+    console.error('[firestore] contribution write failed:', e);
+    showToast('⚠️ Payment confirmed, but saving the contributor list failed.');
   }
 }
 

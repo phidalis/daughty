@@ -84,9 +84,10 @@
   </div>
 
   <div id="panel" style="display:none;">
+    <div id="apiNotice"></div>
     <div class="card">
       <h2>🌠 Moving photos (3 slides)</h2>
-      <div class="sub">Upload a JPG, PNG or WEBP image. It is resized and saved automatically.</div>
+      <div class="sub">Paste a direct image URL for each slide, then click Save URL.</div>
       <div class="slides" id="slides"></div>
     </div>
 
@@ -118,9 +119,11 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc, deleteDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-const API_BASE = window.location.origin;
-const auth = getAuth(initializeApp(window.FIREBASE_CONFIG));
+const app = initializeApp(window.FIREBASE_CONFIG);
+const auth = getAuth(app);
+const db = getFirestore(app);
 let carouselState = (window.DEFAULT_CAROUSEL || []).slice();
 
 function escHtml(str) {
@@ -132,20 +135,18 @@ function toast(msg) {
   el.classList.add('show');
   setTimeout(() => el.classList.remove('show'), 3200);
 }
-async function api(url, options) {
-  const user = auth.currentUser;
-  if (!user) throw new Error('Please sign in first');
-  const token = await user.getIdToken();
-  const opts = Object.assign({ credentials: 'same-origin' }, options || {});
-  opts.headers = Object.assign({ Authorization: 'Bearer ' + token }, (options && options.headers) || {});
-  const resp = await fetch(API_BASE + url, opts);
-  let data = {};
-  try { data = await resp.json(); } catch (e) {}
-  if (!resp.ok || data.success === false) throw new Error(data.error || ('Request failed: ' + resp.status));
-  return data;
+function showError(e) {
+  let msg = e && e.message ? e.message : String(e);
+  if (e && e.code === 'permission-denied') {
+    msg = 'Firebase denied access. This account needs the admin custom claim.';
+  }
+  const notice = document.getElementById('apiNotice');
+  if (notice) notice.innerHTML = '<div class="notice">⚠️ ' + escHtml(msg) + '</div>';
+  return msg;
 }
-function jsonBody(obj) {
-  return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) };
+function clearError() {
+  const notice = document.getElementById('apiNotice');
+  if (notice) notice.innerHTML = '';
 }
 function authError(e) {
   const messages = {
@@ -153,6 +154,9 @@ function authError(e) {
     'auth/user-not-found': 'No account with that email',
     'auth/wrong-password': 'Wrong password',
     'auth/invalid-credential': 'Wrong email or password',
+    'auth/unauthorized-domain': 'Add daughty.onrender.com to Firebase Auth authorized domains',
+    'auth/user-disabled': 'This account is disabled',
+    'auth/network-request-failed': 'Network error — check your connection',
     'auth/too-many-requests': 'Too many attempts — try again later',
   };
   return messages[e.code] || e.message;
@@ -184,6 +188,7 @@ onAuthStateChanged(auth, user => {
 function showPanel() {
   document.getElementById('loginCard').style.display = 'none';
   document.getElementById('panel').style.display = 'block';
+  document.getElementById('apiNotice').innerHTML = '';
   loadSlides();
   loadMessages();
   loadGifts();
@@ -196,9 +201,9 @@ function renderSlides() {
     <div class="slide">
       <div class="label">Slide ${i + 1}</div>
       <img id="slidePreview${i}" src="${escHtml(src)}" alt="Slide ${i + 1}" onerror="this.style.opacity='0.3';"/>
-      <input class="input" type="file" accept="image/jpeg,image/png,image/webp" id="slideFile${i}"/>
+      <input class="input" type="url" id="slideUrl${i}" value="${escHtml(src)}" placeholder="https://…/image.jpg"/>
       <div class="slide-actions">
-        <button class="btn small" onclick="uploadSlide(${i})">Upload</button>
+        <button class="btn small" onclick="saveSlideUrl(${i})">Save URL</button>
         <button class="btn small ghost" onclick="resetSlide(${i})">Default</button>
       </div>
     </div>
@@ -206,61 +211,46 @@ function renderSlides() {
 }
 async function loadSlides() {
   try {
-    const data = await api('/api/site-config');
-    if (Array.isArray(data.carousel) && data.carousel.length === 3) carouselState = data.carousel;
-  } catch (e) {}
+    const snaps = await Promise.all([1, 2, 3].map(i => getDoc(doc(db, 'carouselImages', 'slide' + i))));
+    carouselState = snaps.map((snap, i) => (snap.data() && snap.data().src) || (window.DEFAULT_CAROUSEL || [])[i]);
+  } catch (e) { showError(e); }
   renderSlides();
 }
-async function compressImage(file) {
-  const url = URL.createObjectURL(file);
-  const img = new Image();
-  await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
-  const maxWidth = 1400;
-  const scale = Math.min(1, maxWidth / img.width);
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(img.width * scale));
-  canvas.height = Math.max(1, Math.round(img.height * scale));
-  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-  URL.revokeObjectURL(url);
-  return canvas.toDataURL('image/jpeg', 0.76);
-}
-async function uploadSlide(index) {
-  const fileInput = document.getElementById('slideFile' + index);
-  const file = fileInput.files && fileInput.files[0];
-  if (!file) { toast('⚠️ Choose an image first'); return; }
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast('⚠️ Use JPG, PNG or WEBP'); return; }
-  if (file.size > 12 * 1024 * 1024) { toast('⚠️ Image is too large'); return; }
-  toast('⏳ Uploading…');
+async function saveSlideUrl(index) {
+  const src = document.getElementById('slideUrl' + index).value.trim();
+  if (!/^https?:\/\/\S+$/i.test(src)) { toast('⚠️ Enter a valid image URL'); return; }
   try {
-    const src = await compressImage(file);
-    const data = await api('/api/admin/carousel', jsonBody({ index, src }));
-    carouselState = data.carousel;
+    await setDoc(doc(db, 'carouselImages', 'slide' + (index + 1)), { src });
+    carouselState[index] = src;
     renderSlides();
+    clearError();
     toast('✅ Slide ' + (index + 1) + ' updated');
-  } catch (e) { toast('❌ ' + e.message); }
+  } catch (e) { toast('❌ ' + showError(e)); }
 }
 async function resetSlide(index) {
   try {
-    const data = await api('/api/admin/carousel', jsonBody({ index, reset: true }));
-    carouselState = data.carousel;
+    const src = (window.DEFAULT_CAROUSEL || [])[index];
+    await setDoc(doc(db, 'carouselImages', 'slide' + (index + 1)), { src });
+    carouselState[index] = src;
     renderSlides();
+    clearError();
     toast('↩️ Slide ' + (index + 1) + ' reset');
-  } catch (e) { toast('❌ ' + e.message); }
+  } catch (e) { toast('❌ ' + showError(e)); }
 }
 
 // ── Messages ──
 async function loadMessages() {
   const host = document.getElementById('messageList');
   try {
-    const data = await api('/api/admin/messages');
-    document.getElementById('msgNotice').innerHTML = data.demo
-      ? '<div class="notice">Firebase is not connected on the server, so no saved messages can be listed here.</div>' : '';
-    if (!data.messages.length) {
+    const snap = await getDocs(query(collection(db, 'messages'), orderBy('createdAt', 'desc')));
+    if (snap.empty) {
       host.innerHTML = '<div class="sub">No messages yet.</div>';
       return;
     }
-    host.innerHTML = data.messages.map(m => {
-      const when = m.createdAt ? new Date(m.createdAt).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Just now';
+    host.innerHTML = snap.docs.map(d => {
+      const m = d.data();
+      const ts = m.createdAt && m.createdAt.toDate ? m.createdAt.toDate() : null;
+      const when = ts ? ts.toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Just now';
       return `
         <div class="msg">
           <div class="msg-main">
@@ -268,18 +258,19 @@ async function loadMessages() {
             <div class="msg-text">${escHtml(m.text)}</div>
             <div class="msg-time">🕐 ${escHtml(when)}</div>
           </div>
-          <button class="btn small danger" onclick="deleteMessage('${escHtml(m.id)}')">Delete</button>
+          <button class="btn small danger" onclick="deleteMessage('${escHtml(d.id)}')">Delete</button>
         </div>`;
     }).join('');
-  } catch (e) { host.innerHTML = '<div class="notice">❌ ' + escHtml(e.message) + '</div>'; }
+  } catch (e) { host.innerHTML = '<div class="notice">❌ ' + escHtml(showError(e)) + '</div>'; }
 }
 async function deleteMessage(id) {
   if (!confirm('Delete this birthday wish?')) return;
   try {
-    await api('/api/admin/messages/' + encodeURIComponent(id), { method: 'DELETE' });
+    await deleteDoc(doc(db, 'messages', id));
     toast('🗑️ Message deleted');
+    clearError();
     loadMessages();
-  } catch (e) { toast('❌ ' + e.message); }
+  } catch (e) { toast('❌ ' + showError(e)); }
 }
 
 // ── Gifts ──
@@ -294,19 +285,32 @@ function updateRowPreview(input) {
 async function loadGifts() {
   const host = document.getElementById('giftRows');
   try {
-    const data = await api('/api/admin/gifts');
-    host.innerHTML = data.gifts.map(g => {
-      const pct = g.price > 0 ? Math.min(100, Math.round((g.raised / g.price) * 100)) : 0;
-      const raisedValue = g.raisedOverride === null ? '' : g.raisedOverride;
+    const [cfgSnap, contribSnap] = await Promise.all([
+      getDoc(doc(db, 'siteConfig', 'main')),
+      getDocs(collection(db, 'contributions')),
+    ]);
+    const cfg = cfgSnap.data() || {};
+    const giftPrices = cfg.giftPrices || {};
+    const giftRaised = cfg.giftRaised || {};
+    const contributed = {};
+    contribSnap.forEach(d => {
+      const c = d.data();
+      if (c.giftId) contributed[c.giftId] = (contributed[c.giftId] || 0) + (Number(c.amount) || 0);
+    });
+    host.innerHTML = (window.GIFTS || []).map(g => {
+      const price = giftPrices[g.id] === undefined ? g.price : Number(giftPrices[g.id]);
+      const hasOverride = giftRaised[g.id] !== undefined && giftRaised[g.id] !== null && giftRaised[g.id] !== '';
+      const raised = hasOverride ? Number(giftRaised[g.id]) : (contributed[g.id] || 0);
+      const pct = price > 0 ? Math.min(100, Math.round((raised / price) * 100)) : 0;
       return `
         <tr data-id="${escHtml(g.id)}">
-          <td class="gift-name-cell">${escHtml(g.name)}<small>Actual payments: KSH ${Number(g.contributed).toLocaleString()}</small></td>
-          <td><input class="input" type="number" min="0" data-field="price" value="${Number(g.price)}" oninput="updateRowPreview(this)"/></td>
-          <td><input class="input" type="number" min="0" data-field="raised" placeholder="${Number(g.contributed)}" value="${escHtml(raisedValue)}" oninput="updateRowPreview(this)"/></td>
+          <td class="gift-name-cell">${escHtml(g.name)}<small>Actual payments: KSH ${Number(contributed[g.id] || 0).toLocaleString()}</small></td>
+          <td><input class="input" type="number" min="0" data-field="price" value="${Number(price)}" oninput="updateRowPreview(this)"/></td>
+          <td><input class="input" type="number" min="0" data-field="raised" placeholder="${Number(contributed[g.id] || 0)}" value="${hasOverride ? escHtml(giftRaised[g.id]) : ''}" oninput="updateRowPreview(this)"/></td>
           <td><div class="bar"><span style="width:${pct}%"></span></div><div class="pct">${pct}% funded</div></td>
         </tr>`;
     }).join('');
-  } catch (e) { host.innerHTML = '<tr><td colspan="4">❌ ' + escHtml(e.message) + '</td></tr>'; }
+  } catch (e) { host.innerHTML = '<tr><td colspan="4">❌ ' + escHtml(showError(e)) + '</td></tr>'; }
 }
 async function saveGifts() {
   const btn = document.getElementById('saveGiftsBtn');
@@ -319,14 +323,15 @@ async function saveGifts() {
   });
   btn.disabled = true;
   try {
-    await api('/api/admin/gifts', jsonBody({ giftPrices, giftRaised }));
+    await setDoc(doc(db, 'siteConfig', 'main'), { giftPrices, giftRaised });
     toast('✅ Gift amounts saved');
+    clearError();
     loadGifts();
-  } catch (e) { toast('❌ ' + e.message); }
+  } catch (e) { toast('❌ ' + showError(e)); }
   btn.disabled = false;
 }
 
-Object.assign(window, { login, logout, uploadSlide, resetSlide, deleteMessage, updateRowPreview, saveGifts });
+Object.assign(window, { login, logout, saveSlideUrl, resetSlide, deleteMessage, updateRowPreview, saveGifts });
 </script>
 </body>
 </html>
