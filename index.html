@@ -1187,17 +1187,10 @@ function initFirebaseListeners() {
     });
 
   // Contributions listener
-  const contribsQ = window._query(
-    window._collection(db, 'contributions'),
-    window._orderBy('createdAt', 'desc')
-  );
+  const contribsQ = window._collection(db, 'contributions');
   window._onSnapshot(contribsQ, (snap) => {
     const list = document.getElementById('contribList');
-    if (snap.empty) {
-      list.innerHTML = '<div class="messages-empty">No contributions yet — be the first! 🎀</div>';
-      return;
-    }
-    // Update raised amounts
+    // Update raised amounts from every contribution, even legacy docs without createdAt
     GIFTS.forEach(g => giftRaised[g.id] = 0);
     snap.docs.forEach(d => {
       const c = d.data();
@@ -1207,7 +1200,18 @@ function initFirebaseListeners() {
     });
     renderGiftGrid();
 
-    list.innerHTML = snap.docs.map(d => {
+    if (snap.empty) {
+      list.innerHTML = '<div class="messages-empty">No contributions yet — be the first! 🎀</div>';
+      return;
+    }
+
+    const contribDocs = snap.docs.slice().sort((a, b) => {
+      const at = a.data().createdAt;
+      const bt = b.data().createdAt;
+      return (bt && bt.toMillis ? bt.toMillis() : 0) - (at && at.toMillis ? at.toMillis() : 0);
+    });
+
+    list.innerHTML = contribDocs.map(d => {
       const c = d.data();
       const gift = GIFTS.find(g => g.id === c.giftId);
       return `
@@ -1274,7 +1278,7 @@ function getGiftPrice(gift) {
 }
 function getGiftRaised(giftId) {
   const override = siteConfig.giftRaised[giftId];
-  if (override !== undefined && override !== null && Number.isFinite(Number(override))) return Number(override);
+  if (override !== undefined && override !== null && override !== '' && Number.isFinite(Number(override))) return Number(override);
   return giftRaised[giftId] || 0;
 }
 function applySiteConfig() {
