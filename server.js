@@ -46,10 +46,10 @@ try {
 const PAYHERO_AUTH_TOKEN = process.env.PAYHERO_AUTH_TOKEN;
 const PAYHERO_CHANNEL    = process.env.PAYHERO_CHANNEL_ID;
 const PAYHERO_BASE_URL   = 'https://backend.payhero.co.ke/api/v2';
-const RENDER_URL         = (process.env.RENDER_URL || 'https://your-app.onrender.com').replace(/\/+$/, '');
+const RENDER_URL         = (process.env.RENDER_URL || 'https://daughty.onrender.com').replace(/\/+$/, '');
 
 if (!process.env.RENDER_URL) {
-  console.warn('[PayHero] RENDER_URL not set — using demo placeholder for callbacks');
+  console.warn('[PayHero] RENDER_URL not set — using https://daughty.onrender.com for callbacks');
 }
 
 function getAuthToken() {
