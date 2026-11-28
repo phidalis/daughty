@@ -104,23 +104,45 @@
   header {
     position: relative; z-index: 10;
     text-align: center;
-    padding: 60px 20px 40px;
+    padding: 70px 20px 40px;
     background: linear-gradient(135deg, #fce7f3 0%, #ede9fe 50%, #fce7f3 100%);
     border-bottom: 3px dashed rgba(244,114,182,0.3);
     overflow: hidden;
   }
-  header::before {
-    content: '🎀 🎂 🎈 🌸 🎁 🦋 🌷 🎀 🎂 🎈 🌸 🎁 🦋 🌷 🎀 🎂 🎈 🌸 🎁 🦋 🌷 🎀 🎂 🎈';
-    display: block;
-    font-size: 20px;
-    letter-spacing: 6px;
-    margin-bottom: 24px;
-    animation: scrollEmoji 20s linear infinite;
-    white-space: nowrap;
+  header::before,
+  header::after {
+    content: '';
+    position: absolute;
+    top: 28px;
+    left: 0;
+    right: 0;
+    height: 10px;
+    pointer-events: none;
+    background-repeat: repeat-x;
   }
-  @keyframes scrollEmoji {
-    0% { transform: translateX(0); }
-    100% { transform: translateX(-50%); }
+  header::before {
+    background-image:
+      radial-gradient(circle at 10px 5px, var(--pink) 0 2.5px, transparent 4px),
+      radial-gradient(circle at 48px 5px, var(--lavender) 0 2.5px, transparent 4px),
+      radial-gradient(circle at 86px 5px, var(--gold) 0 2.5px, transparent 4px);
+    background-size: 120px 10px;
+    animation: fairyTwinkleA 2.8s ease-in-out infinite alternate;
+  }
+  header::after {
+    background-image:
+      radial-gradient(circle at 28px 5px, var(--coral) 0 2px, transparent 3.5px),
+      radial-gradient(circle at 66px 5px, var(--mint) 0 2px, transparent 3.5px),
+      radial-gradient(circle at 104px 5px, var(--lavender) 0 2px, transparent 3.5px);
+    background-size: 140px 10px;
+    animation: fairyTwinkleB 3.4s ease-in-out infinite alternate;
+  }
+  @keyframes fairyTwinkleA {
+    from { opacity: 0.35; }
+    to { opacity: 1; }
+  }
+  @keyframes fairyTwinkleB {
+    from { opacity: 0.9; }
+    to { opacity: 0.25; }
   }
 
   .header-badge {
@@ -150,10 +172,12 @@
     margin-bottom: 12px;
     animation: shimmer 3s linear infinite;
     text-shadow: 2px 2px 4px rgba(236,72,153,0.1);
+    min-height: 1.2em;
   }
   @keyframes shimmer {
     to { background-position: 200% center; }
   }
+
 
   .header-sub {
     font-size: 1.1rem;
@@ -774,8 +798,7 @@
 <!-- HEADER -->
   <header>
     <div class="header-badge">🎂 Birthday Celebration 2026</div>
-    <h1>Daughty's Birthday Magic</h1>
-    <p class="header-sub">Celebrating our beautiful girl turning <strong>a year older!</strong> 💕✨</p>
+    <h1 id="typeHeadline" aria-label="Daughty's Birthday Magic"><span id="typingText" aria-hidden="true">Daughty's Birthday Magic</span></h1>
   </header>
 
 <!-- SECTION NAVIGATION -->
@@ -812,7 +835,7 @@
 
 <!-- COUNTDOWN -->
 <div class="countdown-strip">
-  <div class="party-date-pill">🎈 Party Date: December 3rd, 2026</div>
+  <div class="party-date-pill">🎈 Birthday: December 3rd, 2026 · 12:00 AM</div>
   <div class="countdown-box"><div class="countdown-num" id="cdDays">0</div><div class="countdown-label">Days</div></div>
   <div class="countdown-sep">:</div>
   <div class="countdown-box"><div class="countdown-num" id="cdHours">0</div><div class="countdown-label">Hours</div></div>
@@ -887,6 +910,50 @@ window.addEventListener('load', () => {
   }, 800);
 });
 
+  // ===================== TYPEWRITER HEADLINE CAROUSEL =====================
+  (function () {
+    const el = document.getElementById('typingText');
+    const headline = document.getElementById('typeHeadline');
+    if (!el || !headline) return;
+
+    const phrases = [
+      { text: "Daughty's Birthday Magic", size: 'clamp(3.5rem, 10vw, 6.5rem)', min: 90, max: 160 },
+      { text: "Be among those who make Daughty's birthday special 💕", size: 'clamp(2rem, 5.5vw, 3.8rem)', min: 45, max: 75 },
+      { text: "Every wish, every gift, every smile makes it magical ✨", size: 'clamp(1.9rem, 5vw, 3.4rem)', min: 45, max: 75 }
+    ];
+
+    function show(index) {
+      const phrase = phrases[index];
+      const chars = Array.from(phrase.text);
+      let i = 0;
+      el.style.fontSize = phrase.size;
+      headline.setAttribute('aria-label', phrase.text);
+      el.textContent = '';
+
+      function type() {
+        if (i < chars.length) {
+          el.textContent += chars[i++];
+          setTimeout(type, phrase.min + Math.random() * (phrase.max - phrase.min));
+        } else {
+          setTimeout(() => erase(), 2400);
+        }
+      }
+
+      function erase() {
+        if (i > 0) {
+          el.textContent = chars.slice(0, --i).join('');
+          setTimeout(erase, 35 + Math.random() * 25);
+        } else {
+          show((index + 1) % phrases.length);
+        }
+      }
+
+      setTimeout(type, 400);
+    }
+
+    show(0);
+  })();
+
   // ===================== GIFTS DATA =====================
   const GIFTS = window.GIFTS;
   const siteConfig = { carousel: (window.DEFAULT_CAROUSEL || []).slice(), giftPrices: {}, giftRaised: {} };
@@ -912,7 +979,7 @@ const DEMO_CONTRIBS = [
 ];
 
 // ===================== COUNTDOWN =====================
-  const PARTY_DATE = new Date('2026-12-03T18:00:00');
+  const PARTY_DATE = new Date(2026, 11, 3, 0, 0, 0);
   function updateCountdown() {
     const now = new Date();
     const diff = PARTY_DATE - now;
