@@ -51,6 +51,13 @@
   .msg-name { font-weight: 800; color: var(--deep-pink); font-size: 0.88rem; }
   .msg-text { font-size: 0.88rem; line-height: 1.45; word-break: break-word; }
   .msg-time { font-size: 0.72rem; color: var(--text-light); margin-top: 4px; }
+  .reply-box { margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(244,114,182,0.35); }
+  .reply-box textarea { width: 100%; min-height: 62px; resize: vertical; padding: 10px 12px; border: 2px solid rgba(244,114,182,0.25); border-radius: 12px; font-family: 'Nunito', sans-serif; font-size: 0.85rem; color: var(--text); background: white; outline: none; }
+  .reply-box textarea:focus { border-color: var(--pink); }
+  .reply-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+  .reply-badge { display: inline-block; font-size: 0.7rem; font-weight: 800; color: #065f46; background: #d1fae5; padding: 2px 9px; border-radius: 20px; margin-bottom: 6px; }
+  .reply-count { font-size: 0.7rem; color: var(--text-light); font-weight: 700; margin-left: auto; }
+  .msg-side { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
   .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; min-width: 620px; }
   th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--soft-pink); font-size: 0.84rem; vertical-align: middle; }
@@ -93,7 +100,7 @@
 
     <div class="card">
       <h2>💌 Birthday wishes</h2>
-      <div class="sub">Messages posted on the home page. Delete any one you don't want.</div>
+      <div class="sub">Messages posted on the home page. Reply as Daughty (shows as “Daughty replied” on the site) or delete any you don't want.</div>
       <div id="msgNotice"></div>
       <div id="messageList"><div class="sub">Loading…</div></div>
     </div>
@@ -119,7 +126,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, collection, getDocs, doc, getDoc, setDoc, deleteDoc, deleteField, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const app = initializeApp(window.FIREBASE_CONFIG);
 const auth = getAuth(app);
@@ -251,17 +258,58 @@ async function loadMessages() {
       const m = d.data();
       const ts = m.createdAt && m.createdAt.toDate ? m.createdAt.toDate() : null;
       const when = ts ? ts.toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Just now';
+      const rts = m.repliedAt && m.repliedAt.toDate ? m.repliedAt.toDate() : null;
+      const rwhen = rts ? rts.toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      const id = escHtml(d.id);
+      const hasReply = !!m.reply;
       return `
         <div class="msg">
           <div class="msg-main">
             <div class="msg-name">💗 ${escHtml(m.name)}</div>
             <div class="msg-text">${escHtml(m.text)}</div>
             <div class="msg-time">🕐 ${escHtml(when)}</div>
+            <div class="reply-box">
+              ${hasReply ? `<span class="reply-badge">💬 Daughty replied${rwhen ? ' · ' + escHtml(rwhen) : ''}</span>` : ''}
+              <textarea id="reply_${id}" maxlength="300" placeholder="Reply as Daughty… 💕" oninput="updateReplyCount('${id}')">${escHtml(m.reply || '')}</textarea>
+              <div class="reply-actions">
+                <button class="btn small" id="replyBtn_${id}" onclick="saveReply('${id}')">${hasReply ? 'Update reply' : 'Send reply'}</button>
+                ${hasReply ? `<button class="btn small ghost" onclick="removeReply('${id}')">Remove reply</button>` : ''}
+                <span class="reply-count" id="replyCount_${id}">${(m.reply || '').length}/300</span>
+              </div>
+            </div>
           </div>
-          <button class="btn small danger" onclick="deleteMessage('${escHtml(d.id)}')">Delete</button>
+          <div class="msg-side"><button class="btn small danger" onclick="deleteMessage('${id}')">Delete</button></div>
         </div>`;
     }).join('');
   } catch (e) { host.innerHTML = '<div class="notice">❌ ' + escHtml(showError(e)) + '</div>'; }
+}
+function updateReplyCount(id) {
+  const t = document.getElementById('reply_' + id);
+  const c = document.getElementById('replyCount_' + id);
+  if (t && c) c.textContent = t.value.length + '/300';
+}
+async function saveReply(id) {
+  const box = document.getElementById('reply_' + id);
+  const btn = document.getElementById('replyBtn_' + id);
+  const reply = box.value.trim();
+  if (!reply) { toast('⚠️ Write a reply first (or use Remove reply)'); return; }
+  if (reply.length > 300) { toast('⚠️ Reply is too long (max 300)'); return; }
+  btn.disabled = true;
+  try {
+    await updateDoc(doc(db, 'messages', id), { reply, repliedAt: serverTimestamp() });
+    toast('💬 Reply sent — it now shows “Daughty replied”');
+    clearError();
+    loadMessages();
+  } catch (e) { toast('❌ ' + showError(e)); btn.disabled = false; }
+}
+async function removeReply(id) {
+  if (!confirm('Remove this reply from the site?')) return;
+  try {
+    await updateDoc(doc(db, 'messages', id), { reply: deleteField(), repliedAt: deleteField() });
+    toast('↩️ Reply removed');
+    clearError();
+    loadMessages();
+  } catch (e) { toast('❌ ' + showError(e)); }
 }
 async function deleteMessage(id) {
   if (!confirm('Delete this birthday wish?')) return;
@@ -333,7 +381,7 @@ async function saveGifts() {
   btn.disabled = false;
 }
 
-Object.assign(window, { login, logout, saveSlideUrl, resetSlide, deleteMessage, updateRowPreview, saveGifts });
+Object.assign(window, { login, logout, saveSlideUrl, resetSlide, deleteMessage, saveReply, removeReply, updateReplyCount, updateRowPreview, saveGifts });
 </script>
 </body>
 </html>

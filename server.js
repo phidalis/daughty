@@ -18,7 +18,11 @@ const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname)));
+// Static site (used for local dev; production frontend is on Vercel).
+// Never expose server source, package files, rules, or dotfiles.
+const BLOCKED = /^\/(server\.js|package(-lock)?\.json|vercel\.json|firestore\.rules|node_modules(\/|$)|\.)/i;
+app.use((req, res, next) => (BLOCKED.test(req.path) ? res.status(404).end() : next()));
+app.use(express.static(path.join(__dirname), { dotfiles: 'deny' }));
 
 // ── PayHero Config ────────────────────────────────────────────
 const PAYHERO_AUTH_TOKEN = process.env.PAYHERO_AUTH_TOKEN;
