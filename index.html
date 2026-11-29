@@ -13,7 +13,7 @@
 <!-- Firebase SDK -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, addDoc, onSnapshot, doc, getDoc, setDoc, updateDoc, increment, arrayUnion, arrayRemove, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, addDoc, onSnapshot, doc, setDoc, updateDoc, increment, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js";
 
   try {
@@ -27,12 +27,9 @@
     window._onSnapshot = onSnapshot;
     window._collection = collection;
     window._doc = doc;
-    window._getDoc = getDoc;
     window._updateDoc = updateDoc;
     window._setDoc = setDoc;
     window._increment = increment;
-    window._arrayUnion = arrayUnion;
-    window._arrayRemove = arrayRemove;
     window._query = query;
     window._orderBy = orderBy;
     window._serverTimestamp = serverTimestamp;
@@ -389,7 +386,7 @@
     font-family: 'Nunito', sans-serif;
   }
   .gift-btn:hover { opacity: 0.9; transform: scale(1.03); }
-  .gift-fully-funded { position: absolute; inset: 0; background: rgba(167,243,208,0.85); display: flex; align-items: center; justify-content: center; font-size: 0.9rem; font-weight: 800; color: #065f46; border-radius: var(--radius); backdrop-filter: blur(2px); pointer-events: none; }
+  .gift-fully-funded { position: absolute; inset: 0; background: rgba(167,243,208,0.85); display: flex; align-items: center; justify-content: center; font-size: 0.9rem; font-weight: 800; color: #065f46; border-radius: var(--radius); backdrop-filter: blur(2px); }
 
   /* MESSAGES */
   .message-form { display: flex; flex-direction: column; gap: 12px; }
@@ -452,28 +449,9 @@
     100% { transform: scale(1); opacity: 1; }
   }
   .message-sender { font-weight: 800; color: var(--deep-pink); font-size: 0.9rem; margin-bottom: 4px; }
-  .message-text { font-size: 0.9rem; color: var(--text); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .message-text { font-size: 0.9rem; color: var(--text); line-height: 1.5; }
   .message-time { font-size: 0.72rem; color: var(--text-light); margin-top: 4px; }
   .messages-empty { text-align: center; padding: 30px; color: var(--text-light); font-size: 0.9rem; }
-  .msg-actions { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:10px; }
-  .wish-reply { margin-top: 10px; padding: 10px 12px; background: rgba(255,255,255,0.75); border-radius: 12px; border-left: 3px solid var(--lavender); }
-  .wish-reply-label { font-size: 0.72rem; font-weight: 800; color: #7c3aed; margin-bottom: 2px; }
-  .wish-reply-text { font-size: 0.86rem; color: var(--text); line-height: 1.45; white-space: pre-wrap; }
-  .card-title-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
-  .view-all-btn { background: linear-gradient(135deg, var(--hot-pink), var(--lavender)); color:#fff; border:none; border-radius:999px; padding:10px 16px; font-size:0.82rem; font-weight:800; cursor:pointer; font-family:'Nunito',sans-serif; white-space:nowrap; box-shadow: var(--shadow-sm); }
-  .view-all-btn:hover { opacity:.95; transform: translateY(-1px); }
-  .all-wishes-overlay { display:none; position:fixed; inset:0; background:rgba(74,25,66,0.4); backdrop-filter: blur(6px); z-index:1200; padding:0; }
-  .all-wishes-overlay.active { display:block; }
-  .all-wishes-modal { width:100vw; height:100dvh; max-width:none; margin:0; background:var(--cream); border-radius:0; box-shadow:none; display:flex; flex-direction:column; overflow:hidden; }
-  .all-wishes-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:20px 24px; background:linear-gradient(135deg,#fce7f3,#ede9fe); border-bottom:1px solid rgba(244,114,182,0.15); }
-  .all-wishes-head h3 { font-family:'Playfair Display',serif; font-size:clamp(1.5rem,3vw,2.2rem); color:var(--text); margin:0; }
-  .all-wishes-close { border:none; background:#fff; color:var(--deep-pink); width:44px; height:44px; border-radius:50%; font-size:1.6rem; cursor:pointer; box-shadow:var(--shadow-sm); flex:0 0 auto; }
-  .all-wishes-body { padding:20px 24px 28px; overflow:auto; flex:1; min-height:0; }
-  .all-wishes-body .messages-wall { max-height:none; height:auto; overflow:visible; padding-right:0; }
-  .all-wishes-body .message-text { display:block; -webkit-line-clamp:unset; overflow:visible; white-space:pre-wrap; }
-  @media (max-width: 640px) {
-    .all-wishes-head, .all-wishes-body { padding-left:16px; padding-right:16px; }
-  }
 
   /* CONTRIBUTIONS */
   .contrib-list {
@@ -517,7 +495,7 @@
 
   /* MODAL */
   .modal-overlay {
-    position: fixed; inset: 0; z-index: 1300;
+    position: fixed; inset: 0; z-index: 100;
     background: rgba(74,25,66,0.5);
     backdrop-filter: blur(6px);
     display: flex; align-items: center; justify-content: center;
@@ -656,11 +634,6 @@
     margin-bottom: 16px;
     font-weight: 600;
   }
-
-  /* FOOTER */
-  .site-footer { text-align: center; padding: 8px 16px 40px; position: relative; z-index: 5; }
-  .site-footer p { font-size: 0.78rem; font-weight: 700; color: var(--text-light); margin-top: 10px; }
-  .site-footer a { color: var(--text-light); font-size: 0.72rem; font-weight: 700; text-decoration: none; opacity: 0.7; }
 
   /* DEMO MODE */
   .demo-badge {
@@ -902,13 +875,8 @@
 
   <!-- MESSAGES WALL (full width) -->
   <div class="card full-width" id="section-wishes">
-    <div class="card-title-row">
-      <div>
-        <div class="card-title">🌸 Birthday Wishes Wall <span class="heart-pulse">💕</span></div>
-        <div class="card-sub">All the love pouring in for Daughty</div>
-      </div>
-      <button class="view-all-btn" onclick="openAllWishesModal()">View all wishes</button>
-    </div>
+    <div class="card-title">🌸 Birthday Wishes Wall <span class="heart-pulse">💕</span></div>
+    <div class="card-sub">All the love pouring in for Daughty</div>
     <div class="messages-wall" id="messagesWall">
       <div class="messages-empty loading-dots">Loading wishes</div>
     </div>
@@ -925,24 +893,9 @@
 
 </main>
 
-<div id="allWishesModal" class="all-wishes-overlay" onclick="if(event.target===this) closeAllWishesModal()">
-  <div class="all-wishes-modal">
-    <div class="all-wishes-head">
-      <h3>🌸 All Birthday Wishes</h3>
-      <button class="all-wishes-close" onclick="closeAllWishesModal()" aria-label="Close">×</button>
-    </div>
-    <div class="all-wishes-body">
-      <div class="messages-wall" id="allWishesWall">
-        <div class="messages-empty loading-dots">Loading wishes</div>
-      </div>
-    </div>
-  </div>
+<div style="text-align:center;padding:0 16px 40px;position:relative;z-index:5;">
+  <a href="admin.html" style="color:var(--text-light);font-size:0.72rem;font-weight:700;text-decoration:none;opacity:0.7;">Admin</a>
 </div>
-
-<footer class="site-footer">
-  <a href="admin.html">Admin</a>
-  <p>Designed and Developed By PHIDAGENCY TECHNOLOGIES</p>
-</footer>
 
   <script>
 // Confetti on load
@@ -1003,7 +956,7 @@ window.addEventListener('load', () => {
 
   // ===================== GIFTS DATA =====================
   const GIFTS = window.GIFTS;
-  const siteConfig = { carousel: (window.DEFAULT_CAROUSEL || []).slice(), giftPrices: {}, giftRaised: {}, minAmount: 50 };
+  const siteConfig = { carousel: (window.DEFAULT_CAROUSEL || []).slice(), giftPrices: {}, giftRaised: {} };
 
 let giftRaised = {}; // will be populated from Firestore
 GIFTS.forEach(g => giftRaised[g.id] = 0);
@@ -1016,7 +969,7 @@ GIFTS.forEach(g => giftRaised[g.id] = 0);
   const SESSION_ID = localStorage.getItem('daughty_session');
 
   const DEMO_MESSAGES = [
-    { id: 'demo1', name: 'Aunt Grace', text: 'Happy birthday sweetheart! You make everyone smile 🌸', time: 'Just now', likes: 5, likedBy: [], replyText: 'Thank you Aunt Grace, I love you! 💕', repliedAt: 'Today' },
+    { id: 'demo1', name: 'Aunt Grace', text: 'Happy birthday sweetheart! You make everyone smile 🌸', time: 'Just now', likes: 5, likedBy: [] },
     { id: 'demo2', name: 'Uncle James', text: 'Wishing you the most magical birthday Daughty! 🎂✨', time: '2 min ago', likes: 3, likedBy: [] },
     { id: 'demo3', name: 'Grandma Rose', text: 'My darling girl, have the happiest of birthdays! I love you so much 💕', time: '5 min ago', likes: 7, likedBy: [] },
   ];
@@ -1080,132 +1033,86 @@ for (let i = 0; i < 20; i++) {
   // ===================== GIFT GRID =====================
   function renderGiftGrid() {
     const grid = document.getElementById('giftGrid');
-    if (!grid) return;
-    const esc = (s) => (typeof escHtml === 'function' ? escHtml(s) : String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'));
-    const gifts = window.GIFTS || (typeof GIFTS !== 'undefined' ? GIFTS : []);
-    grid.innerHTML = gifts.map(g => {
-      const price = typeof getGiftPrice === 'function' ? getGiftPrice(g) : g.price;
-      const raised = typeof getGiftRaised === 'function' ? getGiftRaised(g.id) : ((typeof giftRaised !== 'undefined' && giftRaised[g.id]) || 0);
-      const pct = price > 0 ? Math.min(100, Math.round((Number(raised) / Number(price)) * 100)) : 0;
+    grid.innerHTML = GIFTS.map(g => {
+      const price = getGiftPrice(g);
+      const raised = getGiftRaised(g.id);
+      const pct = price > 0 ? Math.min(100, Math.round((raised / price) * 100)) : 0;
       const funded = pct >= 100;
       return `
-        <div class="gift-card" data-gift-id="${esc(g.id)}" role="button" tabindex="0" onclick="openModal('${esc(g.id)}')">
+        <div class="gift-card" onclick="openModal('${g.id}')">
           <div style="width:100%;height:120px;border-radius:12px;overflow:hidden;margin-bottom:10px;background:#fce7f3;">
-            <img src="${esc(g.image)}" alt="${esc(g.name)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.parentElement.innerHTML='<div style=\\'display:flex;align-items:center;justify-content:center;height:100%;font-size:2rem;\\'>🎁</div>'">
+            <img src="${g.image}" alt="${g.name}" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.parentElement.innerHTML='<div style=\\'display:flex;align-items:center;justify-content:center;height:100%;font-size:2rem;\\'>🎁</div>'">
           </div>
-          <div class="gift-name">${esc(g.name)}</div>
-          <div class="gift-price">KSH ${Number(price).toLocaleString()}</div>
+          <div class="gift-name">${g.name}</div>
+          <div class="gift-price">KSH ${price.toLocaleString()}</div>
           <div class="gift-progress-wrap"><div class="gift-progress-bar" style="width:${pct}%"></div></div>
-          <div class="gift-percent">${pct}% funded • KSH ${Number(raised).toLocaleString()} raised</div>
-          <button type="button" class="gift-btn" data-gift-id="${esc(g.id)}" onclick="event.stopPropagation(); openModal('${esc(g.id)}')">🎀 Contribute</button>
+          <div class="gift-percent">${pct}% funded • KSH ${raised.toLocaleString()} raised</div>
+          <button class="gift-btn">🎀 Contribute</button>
           ${funded ? '<div class="gift-fully-funded">🎉 Fully Funded!</div>' : ''}
         </div>
       `;
     }).join('');
   }
-if (document.readyState === 'loading') {
-  window.addEventListener('DOMContentLoaded', renderGiftGrid);
-} else {
-  renderGiftGrid();
-}
-document.addEventListener('click', function(e) {
-  const card = e.target.closest('.gift-card[data-gift-id]');
-  if (!card) return;
-  const giftId = card.getAttribute('data-gift-id');
-  if (giftId) openModal(giftId);
-});
-document.addEventListener('keydown', function(e) {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  const card = e.target.closest('.gift-card[data-gift-id]');
-  if (!card) return;
-  e.preventDefault();
-  const giftId = card.getAttribute('data-gift-id');
-  if (giftId) openModal(giftId);
-});
+renderGiftGrid();
 
 // ===================== MODAL =====================
 let activeGiftId = null;
-let pollTimer = null;
-let saveStatusTimer = null;
   function openModal(giftId) {
-    try {
-      const gift = (window.GIFTS || GIFTS || []).find(g => g.id === giftId);
-      if (!gift) return;
-      activeGiftId = giftId;
-      const raised = typeof getGiftRaised === 'function' ? getGiftRaised(giftId) : (giftRaised[giftId] || 0);
-      const price = typeof getGiftPrice === 'function' ? getGiftPrice(gift) : gift.price;
-      document.getElementById('modalEmoji').innerHTML = gift.image ? `<img src="${gift.image}" alt="${escHtml(gift.name)}" style="width:60px;height:60px;border-radius:12px;object-fit:cover;">` : '🎁';
-      document.getElementById('modalGiftName').textContent = gift.name;
-      document.getElementById('modalGiftPrice').textContent = `KSH ${Number(price).toLocaleString()}`;
-      document.getElementById('modalGiftRaised').textContent = `KSH ${Number(raised).toLocaleString()} raised so far`;
-      document.getElementById('contribName').value = '';
-      document.getElementById('contribAmount').value = '';
-      document.getElementById('contribPhone').value = '';
-      clearTimeout(saveStatusTimer);
-      document.getElementById('saveStatus').style.display = 'none';
-      document.getElementById('mpesaRefWrap').style.display = 'none';
-      document.getElementById('failedMsg').innerHTML = 'The payment was not completed.<br/>Please try again.';
-      document.getElementById('waitingStatus').textContent = 'Waiting for confirmation...';
-      showStep('stepForm');
-      document.getElementById('contribModal').classList.add('active');
-      if (typeof confetti === 'function') confetti({ particleCount: 40, spread: 60, origin: { y: 0.7 }, colors: ['#f472b6', '#a7f3d0'] });
-    } catch (e) {
-      console.error('[openModal]', e);
-      showToast('❌ Could not open contribution form. Please refresh.');
-    }
+    const gift = GIFTS.find(g => g.id === giftId);
+    if (!gift) return;
+    activeGiftId = giftId;
+    const raised = getGiftRaised(giftId);
+    document.getElementById('modalEmoji').innerHTML = gift.image ? `<img src="${gift.image}" alt="${gift.name}" style="width:60px;height:60px;border-radius:12px;object-fit:cover;">` : '🎁';
+    document.getElementById('modalGiftName').textContent = gift.name;
+    document.getElementById('modalGiftPrice').textContent = `KSH ${getGiftPrice(gift).toLocaleString()}`;
+    document.getElementById('modalGiftRaised').textContent = `KSH ${raised.toLocaleString()} raised so far`;
+    document.getElementById('contribName').value = '';
+    document.getElementById('contribAmount').value = '';
+    document.getElementById('contribModal').classList.add('active');
+    confetti({ particleCount: 40, spread: 60, origin: { y: 0.7 }, colors: ['#f472b6', '#a7f3d0'] });
   }
-  window.openModal = openModal;
 function closeModal() {
-  clearTimeout(saveStatusTimer);
+  clearInterval(pollTimer);
   document.getElementById('contribModal').classList.remove('active');
   activeGiftId = null;
-  if (typeof getPendingContribs === 'function' && getPendingContribs().length > 0) {
-    showToast('⏳ Payment check continues in background. Keep this page open if possible.');
-  }
+  // Reset modal back to form step
   setTimeout(() => {
-    if (typeof showStep === 'function') showStep('stepForm');
+    showStep('stepForm');
     const btn = document.getElementById('contribSubmitBtn');
-    if (btn) { btn.disabled = false; btn.innerHTML = '<span>📲</span> Pay with M-Pesa'; }
-    ['contribName','contribPhone','contribAmount'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-    const refWrap = document.getElementById('mpesaRefWrap');
-    const saveStatus = document.getElementById('saveStatus');
-    if (refWrap) refWrap.style.display = 'none';
-    if (saveStatus) saveStatus.style.display = 'none';
+    btn.disabled = false;
+    btn.innerHTML = '<span>📲</span> Pay with M-Pesa';
+    document.getElementById('contribName').value   = '';
+    document.getElementById('contribPhone').value  = '';
+    document.getElementById('contribAmount').value = '';
+    document.getElementById('mpesaRefWrap').style.display = 'none';
   }, 300);
 }
-window.closeModal = closeModal;
-const contribModalEl = document.getElementById('contribModal');
-if (contribModalEl) contribModalEl.addEventListener('click', function(e) { if (e.target === this) closeModal(); });
+document.getElementById('contribModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
 
 // ===================== TOAST =====================
-let toastTimer = null;
 function showToast(msg) {
   const t = document.getElementById('toast');
-  clearTimeout(toastTimer);
   t.textContent = msg;
   t.classList.add('show');
-  toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+  setTimeout(() => t.classList.remove('show'), 3500);
 }
 
 // ===================== FIREBASE / DEMO SWITCH =====================
 let useFirebase = false;
-let firebaseNoticeTimer = null;
 
 function showFirebaseError(msg) {
   const notice = document.getElementById('firebaseNotice');
   if (!notice) return;
-  clearTimeout(firebaseNoticeTimer);
   notice.style.display = 'block';
   notice.innerHTML = '⚠️ <strong>Firebase issue:</strong> ' + msg;
-  firebaseNoticeTimer = setTimeout(() => { notice.style.display = 'none'; }, 6000);
 }
 
 window.addEventListener('firebaseReady', () => {
   useFirebase = true;
   initFirebaseListeners();
   loadSiteConfig();
-  reconcilePendingContributions();
-  startReconcileLoop();
 });
 
 window.addEventListener('firebaseError', (e) => {
@@ -1222,11 +1129,8 @@ setTimeout(() => {
   }
 }, 2000);
 
-if (getPendingContribs().length > 0) startReconcileLoop();
-window.addEventListener('load', () => { reconcilePendingContributions(); startReconcileLoop(); });
-
 // ===================== DEMO RENDER =====================
-  async function toggleLike(msgId, isDemo = false) {
+  function toggleLike(msgId, isDemo = false) {
     if (isDemo) {
       const msg = DEMO_MESSAGES.find(m => m.id === msgId);
       if (msg) {
@@ -1242,59 +1146,55 @@ window.addEventListener('load', () => { reconcilePendingContributions(); startRe
       }
       return;
     }
-    const btn = document.querySelector(`[data-msg-id="${msgId}"] .like-btn`);
-    if (!btn) return;
-    const liked = btn.getAttribute('data-liked') === 'true';
-    if (!window._db || !window._updateDoc || !window._arrayUnion) {
-      showToast('⚠️ Firebase is not connected — likes cannot be saved.');
-      return;
+    // For Firebase messages, we'll handle via data attributes
+    const msgEl = document.querySelector(`[data-msg-id="${msgId}"]`);
+    if (msgEl) {
+      const likeBtn = msgEl.querySelector('.like-btn');
+      const likeCount = msgEl.querySelector('.like-count');
+      const liked = likeBtn.classList.contains('liked');
+      if (liked) {
+        likeBtn.classList.remove('liked');
+        likeCount.textContent = Math.max(0, parseInt(likeCount.textContent) - 1);
+      } else {
+        likeBtn.classList.add('liked');
+        likeCount.textContent = parseInt(likeCount.textContent) + 1;
+        confetti({ particleCount: 20, spread: 40, origin: { y: 0.9 }, colors: ['#ec4899', '#f472b6'] });
+      }
+      // Store in localStorage for this session
+      const likesData = JSON.parse(localStorage.getItem('daughty_likes') || '{}');
+      if (!liked) {
+        likesData[msgId] = (likesData[msgId] || 0) + 1;
+        likesData[msgId + '_liked'] = true;
+      } else {
+        likesData[msgId] = Math.max(0, (likesData[msgId] || 1) - 1);
+        delete likesData[msgId + '_liked'];
+      }
+      localStorage.setItem('daughty_likes', JSON.stringify(likesData));
     }
-    btn.disabled = true;
-    try {
-      await window._updateDoc(window._doc(window._db, 'messages', msgId), {
-        likedBy: liked ? window._arrayRemove(SESSION_ID) : window._arrayUnion(SESSION_ID),
-        likes: window._increment(liked ? -1 : 1),
-      });
-      if (!liked) confetti({ particleCount: 20, spread: 40, origin: { y: 0.9 }, colors: ['#ec4899', '#f472b6'] });
-    } catch (e) {
-      console.error('[like]', e);
-      showToast('❌ Could not save your like. Try again.');
-    }
-    btn.disabled = false;
-  }
-
-  function wishBubbleHtml(m, opts = {}) {
-    const liked = m.likedBy && m.likedBy.includes(SESSION_ID);
-    const likeCount = Math.max(0, Number(m.likes) || 0);
-    const replyHtml = m.replyText ? `<div class="wish-reply"><div class="wish-reply-label">💖 Daughty replied</div><div class="wish-reply-text">${escHtml(m.replyText)}</div>${m.repliedAt ? `<div class="message-time" style="margin-top:4px;">🕐 ${escHtml(m.repliedAt)}</div>` : ''}</div>` : '';
-    const likeAction = opts.demo ? `toggleLike('${escHtml(m.id)}', true)` : `toggleLike('${escHtml(m.id)}', false)`;
-    return `
-      <div class="message-bubble" data-msg-id="${escHtml(m.id)}">
-        <div class="message-sender">💗 ${escHtml(m.name)}</div>
-        <div class="message-text">${escHtml(m.text)}</div>
-        ${replyHtml}
-        <div class="msg-actions">
-          <button onclick="${likeAction}" data-liked="${liked ? 'true' : 'false'}" class="like-btn ${liked ? 'liked' : ''}" style="background:none;border:none;cursor:pointer;font-size:0.9rem;display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:12px;transition:all 0.2s;">
-            <span style="font-size:1.1rem;">${liked ? '❤️' : '🤍'}</span>
-            <span class="like-count" style="font-weight:700;color:var(--deep-pink);">${likeCount}</span>
-          </button>
-        </div>
-      </div>
-    `;
   }
 
   function renderDemoMessages() {
     const wall = document.getElementById('messagesWall');
-    const allWall = document.getElementById('allWishesWall');
     if (DEMO_MESSAGES.length === 0) {
-      const empty = '<div class="messages-empty">No messages yet — be the first! 💌</div>';
-      wall.innerHTML = empty;
-      if (allWall) allWall.innerHTML = empty;
+      wall.innerHTML = '<div class="messages-empty">No messages yet — be the first! 💌</div>';
       return;
     }
-    const html = DEMO_MESSAGES.map(m => wishBubbleHtml(m, { demo: true })).join('');
-    wall.innerHTML = html;
-    if (allWall) allWall.innerHTML = html;
+    wall.innerHTML = DEMO_MESSAGES.map(m => {
+      const liked = m.likedBy && m.likedBy.includes(SESSION_ID);
+      return `
+        <div class="message-bubble">
+          <div class="message-sender">💗 ${escHtml(m.name)}</div>
+          <div class="message-text">${escHtml(m.text)}</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
+            <div class="message-time">🕐 ${m.time}</div>
+            <button onclick="toggleLike('${m.id}', true)" class="like-btn ${liked ? 'liked' : ''}" style="background:none;border:none;cursor:pointer;font-size:0.9rem;display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:12px;transition:all 0.2s;">
+              <span style="font-size:1.1rem;">${liked ? '❤️' : '🤍'}</span>
+              <span class="like-count" style="font-weight:700;color:var(--deep-pink);">${m.likes || 0}</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
   }
 
 function renderDemoContribs() {
@@ -1330,17 +1230,27 @@ function initFirebaseListeners() {
         wall.innerHTML = '<div class="messages-empty">No messages yet — be the first! 💌</div>';
         return;
       }
-      const html = snap.docs.map(d => {
+      const likesData = JSON.parse(localStorage.getItem('daughty_likes') || '{}');
+      wall.innerHTML = snap.docs.map(d => {
         const m = d.data();
         const msgId = d.id;
         const timeStr = m.createdAt?.toDate ? formatTime(m.createdAt.toDate()) : 'Just now';
-        const replyText = typeof m.replyText === 'string' ? m.replyText : '';
-        const repliedAt = m.repliedAt?.toDate ? formatTime(m.repliedAt.toDate()) : '';
-        return wishBubbleHtml({ id: msgId, name: m.name || '', text: m.text || '', time: timeStr, likes: m.likes || 0, likedBy: Array.isArray(m.likedBy) ? m.likedBy : [], replyText, repliedAt }, { demo: false });
+        const localLikes = likesData[msgId] || 0;
+        const isLiked = likesData[msgId + '_liked'];
+        return `
+          <div class="message-bubble" data-msg-id="${msgId}">
+            <div class="message-sender">💗 ${escHtml(m.name)}</div>
+            <div class="message-text">${escHtml(m.text)}</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
+              <div class="message-time">🕐 ${timeStr}</div>
+              <button onclick="toggleLike('${msgId}', false)" class="like-btn ${isLiked ? 'liked' : ''}" style="background:none;border:none;cursor:pointer;font-size:0.9rem;display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:12px;transition:all 0.2s;">
+                <span style="font-size:1.1rem;">${isLiked ? '❤️' : '🤍'}</span>
+                <span class="like-count" style="font-weight:700;color:var(--deep-pink);">${localLikes}</span>
+              </button>
+            </div>
+          </div>
+        `;
       }).join('');
-      wall.innerHTML = html;
-      const allWall = document.getElementById('allWishesWall');
-      if (allWall) allWall.innerHTML = html;
     });
 
   // Contributions listener
@@ -1399,8 +1309,6 @@ function initFirebaseListeners() {
       try {
         await window._addDoc(window._collection(window._db, 'messages'), {
           name, text,
-          likes: 0,
-          likedBy: [],
           createdAt: window._serverTimestamp()
         });
         document.getElementById('msgName').value = '';
@@ -1429,85 +1337,6 @@ function initFirebaseListeners() {
 // Deployed sites call the Render API; localhost uses the local server.
 const API_BASE = window.API_BASE || window.location.origin;
 
-// ===================== PENDING CONTRIBUTION QUEUE =====================
-const PENDING_CONTRIBS_KEY = 'daughty_pending_contribs';
-const RECORDED_CONTRIBS_KEY = 'daughty_recorded_contribs';
-let reconcileTimer = null;
-let reconcilingPending = false;
-let pollInFlight = false;
-
-function readStorageJson(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch (e) {
-    return fallback;
-  }
-}
-
-function writeStorageJson(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (e) {
-    console.warn('[storage]', key, e.message);
-  }
-}
-
-function getPendingContribs() {
-  const list = readStorageJson(PENDING_CONTRIBS_KEY, []);
-  return Array.isArray(list) ? list : [];
-}
-
-function setPendingContribs(list) {
-  writeStorageJson(PENDING_CONTRIBS_KEY, list);
-}
-
-function getRecordedContribs() {
-  const map = readStorageJson(RECORDED_CONTRIBS_KEY, {});
-  return map && typeof map === 'object' ? map : {};
-}
-
-function markRecorded(reference) {
-  if (!reference) return;
-  const map = getRecordedContribs();
-  map[reference] = Date.now();
-  writeStorageJson(RECORDED_CONTRIBS_KEY, map);
-  setPendingContribs(getPendingContribs().filter(p => p.reference !== reference));
-}
-
-function isRecorded(reference) {
-  if (!reference) return false;
-  return !!getRecordedContribs()[reference];
-}
-
-function savePendingContribution(entry) {
-  if (!entry || !entry.reference) return;
-  const list = getPendingContribs().filter(p => p.reference !== entry.reference);
-  list.unshift(Object.assign({ attempts: 0, lastCheckedAt: 0, createdAt: Date.now() }, entry));
-  setPendingContribs(list);
-}
-
-function removePendingContribution(reference) {
-  setPendingContribs(getPendingContribs().filter(p => p.reference !== reference));
-}
-
-function waitForFirebaseReady(timeoutMs = 15000) {
-  if (window._db && window._setDoc && window._doc) return Promise.resolve(true);
-  return new Promise(resolve => {
-    let done = false;
-    const finish = (ok) => {
-      if (done) return;
-      done = true;
-      window.removeEventListener('firebaseReady', onReady);
-      clearTimeout(timer);
-      resolve(ok);
-    };
-    const onReady = () => finish(!!(window._db && window._setDoc && window._doc));
-    const timer = setTimeout(() => finish(!!(window._db && window._setDoc && window._doc)), timeoutMs);
-    window.addEventListener('firebaseReady', onReady);
-  });
-}
-
 // ===================== ADMIN-CONTROLLED SITE SETTINGS =====================
 function getGiftPrice(gift) {
   const override = siteConfig.giftPrices[gift.id];
@@ -1519,21 +1348,11 @@ function getGiftRaised(giftId) {
   if (override !== undefined && override !== null && override !== '' && Number.isFinite(Number(override))) return Number(override);
   return giftRaised[giftId] || 0;
 }
-function getMinAmount() {
-  const n = Number(siteConfig.minAmount);
-  return Number.isFinite(n) && n >= 1 ? n : 50;
-}
 function applySiteConfig() {
   siteConfig.carousel.forEach((src, i) => {
     const img = document.getElementById('carouselImg' + i);
     if (img && src) img.src = src;
   });
-  const min = getMinAmount();
-  const amountInput = document.getElementById('contribAmount');
-  if (amountInput) {
-    amountInput.min = min;
-    amountInput.placeholder = `Amount in KSH e.g. ${min * 10} (min ${min})`;
-  }
   renderGiftGrid();
 }
 function loadSiteConfig() {
@@ -1543,7 +1362,6 @@ function loadSiteConfig() {
     const data = snap.data() || {};
     siteConfig.giftPrices = data.giftPrices || {};
     siteConfig.giftRaised = data.giftRaised || {};
-    siteConfig.minAmount = data.minAmount === undefined ? 50 : data.minAmount;
     applySiteConfig();
   }, e => console.warn('[config]', e.message));
   for (let i = 1; i <= 3; i++) {
@@ -1565,6 +1383,7 @@ function showStep(id) {
 }
 
 // ===================== SUBMIT CONTRIBUTION — PayHero STK Push =====================
+let pollTimer = null;
 
 async function submitContribution() {
   const name   = document.getElementById('contribName').value.trim();
@@ -1572,8 +1391,7 @@ async function submitContribution() {
   const amount = parseInt(document.getElementById('contribAmount').value);
   if (!name)               { showToast('⚠️ Please enter your name!'); return; }
   if (!phone)              { showToast('⚠️ Please enter your M-Pesa number!'); return; }
-  const minAmount = getMinAmount();
-  if (!amount || amount < minAmount) { showToast('⚠️ Minimum contribution is KSH ' + minAmount + '.'); return; }
+  if (!amount || amount < 50) { showToast('⚠️ Minimum contribution is KSH 50.'); return; }
   if (!activeGiftId)       return;
 
   const gift = GIFTS.find(g => g.id === activeGiftId);
@@ -1586,7 +1404,7 @@ async function submitContribution() {
     const resp = await fetch(`${API_BASE}/pay`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, phone, amount, giftId: activeGiftId, giftName: gift?.name || activeGiftId, minAmount }),
+      body: JSON.stringify({ name, phone, amount, giftId: activeGiftId, giftName: gift?.name || activeGiftId }),
     });
     const data = await resp.json();
 
@@ -1597,20 +1415,9 @@ async function submitContribution() {
       return;
     }
 
-    const pendingEntry = {
-      reference: data.reference,
-      name,
-      amount: Number(amount),
-      giftId: activeGiftId,
-      giftName: gift?.name || activeGiftId,
-      status: 'PENDING',
-      mpesaRef: null,
-    };
-    savePendingContribution(pendingEntry);
-
     // Move to waiting screen and start polling
     showStep('stepWaiting');
-    startPolling(pendingEntry);
+    startPolling(data.reference, name, gift, amount);
 
   } catch(e) {
     showToast('❌ Network error. Check your connection.');
@@ -1621,214 +1428,110 @@ async function submitContribution() {
 }
 
 // ===================== POLL PAYMENT STATUS =====================
-function startPolling(entry) {
-  const reference = entry.reference;
+function startPolling(reference, name, gift, amount) {
   let attempts = 0;
-  const MAX    = 24;   // 24 × 5s = 2 minutes max for the visible waiting screen
+  const MAX    = 24;   // 24 × 5s = 2 minutes max
   const STATUS_EL = document.getElementById('waitingStatus');
 
   clearInterval(pollTimer);
 
   pollTimer = setInterval(async () => {
-    if (pollInFlight) return;
-    pollInFlight = true;
     attempts++;
     try {
-      const result = await reconcileContribution(reference, { fromPoll: true });
-      if (result.status === 'SUCCESS') {
+      const resp = await fetch(`${API_BASE}/status/${reference}`);
+      const data = await resp.json();
+
+      const status = (data.status || '').toUpperCase();
+
+      if (status === 'SUCCESS') {
         clearInterval(pollTimer);
-        showContributionSuccess(result.entry || entry, result.saved);
-      } else if (result.status === 'FAILED') {
+        // Record who contributed and for which gift, directly in Firestore.
+        const saved = await recordContribution(name, amount, gift, data.mpesaRef, reference);
+        const statusEl = document.getElementById('saveStatus');
+        statusEl.style.display = 'block';
+        statusEl.style.color = saved === 'firebase' ? '#065f46' : '#b45309';
+        statusEl.textContent = saved === 'firebase'
+          ? '✅ Saved to the guestbook'
+          : saved === 'demo'
+            ? '⚠️ Saved only in this browser — Firebase not connected'
+            : '⚠️ Could not save to Firebase — see the notice below';
+        // Show success screen
+        if (data.mpesaRef) {
+          document.getElementById('mpesaRef').textContent = data.mpesaRef;
+          document.getElementById('mpesaRefWrap').style.display = 'block';
+        }
+        showStep('stepSuccess');
+        showToast('🎉 Payment confirmed! Thank you ' + name + '!');
+        // Big celebration confetti
+        const duration = 3000;
+        const animationEnd = Date.now() + duration;
+        const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+        function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+        const interval = setInterval(function() {
+          const timeLeft = animationEnd - Date.now();
+          if (timeLeft <= 0) return clearInterval(interval);
+          const particleCount = 50 * (timeLeft / duration);
+          confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 }, colors: ['#f472b6', '#ec4899', '#c4b5fd'] }));
+          confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 }, colors: ['#a7f3d0', '#fde68a', '#fb7185'] }));
+        }, 250);
+        
+      } else if (status === 'FAILED') {
         clearInterval(pollTimer);
-        removePendingContribution(reference);
         document.getElementById('failedMsg').textContent = 'Payment was not completed. Please try again.';
         showStep('stepFailed');
+
       } else {
+        // Still pending
         const dots = '.'.repeat((attempts % 3) + 1);
         STATUS_EL.textContent = 'Waiting for confirmation' + dots;
+
         if (attempts >= MAX) {
           clearInterval(pollTimer);
-          showToast('⏳ Still waiting for confirmation. We will keep checking in the background.');
-          startReconcileLoop();
+          document.getElementById('failedMsg').textContent =
+            'Payment timed out. If you were charged, please contact us.';
+          showStep('stepFailed');
         }
       }
-    } catch (e) {
+    } catch(e) {
       console.error('[poll]', e);
-      const dots = '.'.repeat((attempts % 3) + 1);
-      STATUS_EL.textContent = 'Connection issue, retrying' + dots;
-    } finally {
-      pollInFlight = false;
     }
   }, 5000);
 }
 
-function showContributionSuccess(entry, saved) {
-  const statusEl = document.getElementById('saveStatus');
-  clearTimeout(saveStatusTimer);
-  statusEl.style.display = 'block';
-  statusEl.style.color = saved === 'firebase' || saved === 'already' ? '#065f46' : '#b45309';
-  statusEl.textContent = saved === 'firebase' || saved === 'already'
-    ? '✅ Saved to the guestbook'
-    : '⚠️ Payment confirmed. Saving to Firebase will retry automatically.';
-  saveStatusTimer = setTimeout(() => { statusEl.style.display = 'none'; }, 8000);
-
-  if (entry && entry.mpesaRef) {
-    document.getElementById('mpesaRef').textContent = entry.mpesaRef;
-    document.getElementById('mpesaRefWrap').style.display = 'block';
-  }
-  showStep('stepSuccess');
-  showToast('🎉 Payment confirmed! Thank you ' + ((entry && entry.name) || '') + '!');
-  const duration = 3000;
-  const animationEnd = Date.now() + duration;
-  const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
-  function randomInRange(min, max) { return Math.random() * (max - min) + min; }
-  const interval = setInterval(function() {
-    const timeLeft = animationEnd - Date.now();
-    if (timeLeft <= 0) return clearInterval(interval);
-    const particleCount = 50 * (timeLeft / duration);
-    confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 }, colors: ['#f472b6', '#ec4899', '#c4b5fd'] }));
-    confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 }, colors: ['#a7f3d0', '#fde68a', '#fb7185'] }));
-  }, 250);
-}
-
-async function reconcileContribution(reference, opts = {}) {
-  const pending = getPendingContribs().find(p => p.reference === reference);
-  const entry = pending ? Object.assign({}, pending) : { reference };
-  if (isRecorded(reference)) {
-    removePendingContribution(reference);
-    return { status: 'SUCCESS', saved: 'already', entry };
-  }
-
-  let data = {};
-  try {
-    const resp = await fetch(`${API_BASE}/status/${reference}`, { cache: 'no-store' });
-    data = await resp.json();
-  } catch (e) {
-    if (opts.fromPoll) throw e;
-    return { status: 'PENDING', saved: 'pending', entry };
-  }
-
-  const status = String(data.status || '').toUpperCase();
-  entry.status = status || entry.status || 'PENDING';
-  if (data.mpesaRef) entry.mpesaRef = data.mpesaRef;
-  if (data.amount) entry.amount = Number(data.amount);
-  if (data.name) entry.name = data.name;
-  if (data.giftId) entry.giftId = data.giftId;
-  if (data.giftName) entry.giftName = data.giftName;
-  if (entry.reference) savePendingContribution(entry);
-
-  if (status === 'SUCCESS') {
-    const saved = await recordContribution(entry);
-    return { status: 'SUCCESS', saved, entry };
-  }
-  if (status === 'FAILED') {
-    return { status: 'FAILED', saved: 'failed', entry };
-  }
-  return { status: 'PENDING', saved: 'pending', entry };
-}
-
-async function reconcilePendingContributions() {
-  if (reconcilingPending) return;
-  reconcilingPending = true;
-  try {
-    await waitForFirebaseReady(5000);
-    const pending = getPendingContribs();
-    for (const item of pending) {
-      const result = await reconcileContribution(item.reference);
-      if (result.status === 'FAILED') removePendingContribution(item.reference);
-    }
-  } catch (e) {
-    console.warn('[reconcile]', e);
-  } finally {
-    reconcilingPending = false;
-  }
-}
-
-function startReconcileLoop() {
-  if (reconcileTimer) return;
-  reconcileTimer = setInterval(() => {
-    if (getPendingContribs().length === 0) {
-      clearInterval(reconcileTimer);
-      reconcileTimer = null;
-      return;
-    }
-    reconcilePendingContributions();
-  }, 15000);
-}
-
-window.addEventListener('online', () => { reconcilePendingContributions(); startReconcileLoop(); });
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { reconcilePendingContributions(); startReconcileLoop(); }
-});
-window.addEventListener('pageshow', () => { reconcilePendingContributions(); startReconcileLoop(); });
-
 // ===================== RECORD CONTRIBUTION IN FIRESTORE =====================
-async function recordContribution(entry) {
-  const reference = entry && entry.reference;
-  const name = (entry && entry.name) || '';
-  const amount = Number(entry && entry.amount);
-  const giftId = (entry && entry.giftId) || activeGiftId;
-  const giftName = (entry && entry.giftName) || giftId || 'Gift';
-  const mpesaRef = (entry && entry.mpesaRef) || null;
-
-  if (!reference) return 'failed';
-  if (isRecorded(reference)) {
-    removePendingContribution(reference);
-    return 'already';
+async function recordContribution(name, amount, gift, mpesaRef, reference) {
+  const giftId   = gift ? gift.id : activeGiftId;
+  const giftName = (gift && gift.name) || giftId;
+  if (!useFirebase || !window._db || !window._setDoc) {
+    showFirebaseError(window._firebaseError || 'Firebase not connected — saved only in this browser.');
+    DEMO_CONTRIBS.unshift({ name, gift: giftName, amount });
+    giftRaised[giftId] = (giftRaised[giftId] || 0) + amount;
+    renderGiftGrid();
+    renderDemoContribs();
+    return 'demo';
   }
-
-  await waitForFirebaseReady(8000);
-  if (!window._db || !window._setDoc || !window._doc) {
-    showFirebaseError(window._firebaseError || 'Firebase not connected — contribution will retry when connected.');
-    savePendingContribution(Object.assign({}, entry, { status: 'SUCCESS' }));
-    startReconcileLoop();
-    return 'pending';
-  }
-
-  try {
-    if (window._getDoc) {
-      const existing = await window._getDoc(window._doc(window._db, 'contributions', reference));
-      if (existing && existing.exists && existing.exists()) {
-        markRecorded(reference);
-        return 'already';
-      }
-    }
-  } catch (e) {
-    console.warn('[firestore] pre-read failed:', e);
-  }
-
   const now = new Date();
   const timeStr = now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })
                 + ' ' + now.toLocaleDateString('en-KE', { day: '2-digit', month: 'short' });
-  const payload = {
-    name,
-    amount: Number(amount),
-    giftId,
-    giftName,
-    mpesaRef: mpesaRef || null,
-    extRef: reference,
-    time: timeStr,
-    createdAt: window._serverTimestamp(),
-  };
-
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      await window._setDoc(window._doc(window._db, 'contributions', reference), payload);
-      markRecorded(reference);
-      return 'firebase';
-    } catch (e) {
-      const detail = e.code ? e.code + ': ' + e.message : e.message;
-      console.error('[firestore] contribution write failed:', e);
-      if (attempt === 3) {
-        showFirebaseError(detail + '. Will retry automatically.');
-        savePendingContribution(Object.assign({}, entry, { status: 'SUCCESS', mpesaRef: mpesaRef || null }));
-        startReconcileLoop();
-        return 'pending';
-      }
-      await new Promise(r => setTimeout(r, attempt * 1200));
-    }
+  try {
+    await window._setDoc(window._doc(window._db, 'contributions', reference), {
+      name,
+      amount:   Number(amount),
+      giftId,
+      giftName,
+      mpesaRef: mpesaRef || null,
+      extRef:   reference,
+      time:     timeStr,
+      createdAt: window._serverTimestamp(),
+    });
+    return 'firebase';
+  } catch (e) {
+    const detail = e.code ? e.code + ': ' + e.message : e.message;
+    console.error('[firestore] contribution write failed:', e);
+    showFirebaseError(detail + '. Publish firestore.rules in the Firebase Console.');
+    showToast('⚠️ Payment confirmed, but saving the contributor list failed.');
+    return 'failed';
   }
-  return 'pending';
 }
 
   // ===================== SHARE BUTTON =====================
@@ -1884,17 +1587,7 @@ async function recordContribution(entry) {
 
 // ===================== HELPERS =====================
 function escHtml(str) {
-  return String(str == null ? '' : str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-}
-
-function openAllWishesModal() {
-  document.getElementById('allWishesModal').classList.add('active');
-  document.body.style.overflow = 'hidden';
-}
-
-function closeAllWishesModal() {
-  document.getElementById('allWishesModal').classList.remove('active');
-  document.body.style.overflow = '';
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 function formatTime(date) {
   const diff = Math.floor((Date.now() - date) / 1000);
