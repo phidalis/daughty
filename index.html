@@ -389,7 +389,7 @@
     font-family: 'Nunito', sans-serif;
   }
   .gift-btn:hover { opacity: 0.9; transform: scale(1.03); }
-  .gift-fully-funded { position: absolute; inset: 0; background: rgba(167,243,208,0.85); display: flex; align-items: center; justify-content: center; font-size: 0.9rem; font-weight: 800; color: #065f46; border-radius: var(--radius); backdrop-filter: blur(2px); }
+  .gift-fully-funded { position: absolute; inset: 0; background: rgba(167,243,208,0.85); display: flex; align-items: center; justify-content: center; font-size: 0.9rem; font-weight: 800; color: #065f46; border-radius: var(--radius); backdrop-filter: blur(2px); pointer-events: none; }
 
   /* MESSAGES */
   .message-form { display: flex; flex-direction: column; gap: 12px; }
@@ -517,7 +517,7 @@
 
   /* MODAL */
   .modal-overlay {
-    position: fixed; inset: 0; z-index: 100;
+    position: fixed; inset: 0; z-index: 1300;
     background: rgba(74,25,66,0.5);
     backdrop-filter: blur(6px);
     display: flex; align-items: center; justify-content: center;
@@ -1080,72 +1080,102 @@ for (let i = 0; i < 20; i++) {
   // ===================== GIFT GRID =====================
   function renderGiftGrid() {
     const grid = document.getElementById('giftGrid');
-    grid.innerHTML = GIFTS.map(g => {
-      const price = getGiftPrice(g);
-      const raised = getGiftRaised(g.id);
-      const pct = price > 0 ? Math.min(100, Math.round((raised / price) * 100)) : 0;
+    if (!grid) return;
+    const esc = (s) => (typeof escHtml === 'function' ? escHtml(s) : String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'));
+    const gifts = window.GIFTS || (typeof GIFTS !== 'undefined' ? GIFTS : []);
+    grid.innerHTML = gifts.map(g => {
+      const price = typeof getGiftPrice === 'function' ? getGiftPrice(g) : g.price;
+      const raised = typeof getGiftRaised === 'function' ? getGiftRaised(g.id) : ((typeof giftRaised !== 'undefined' && giftRaised[g.id]) || 0);
+      const pct = price > 0 ? Math.min(100, Math.round((Number(raised) / Number(price)) * 100)) : 0;
       const funded = pct >= 100;
       return `
-        <div class="gift-card" onclick="openModal('${g.id}')">
+        <div class="gift-card" data-gift-id="${esc(g.id)}" role="button" tabindex="0" onclick="openModal('${esc(g.id)}')">
           <div style="width:100%;height:120px;border-radius:12px;overflow:hidden;margin-bottom:10px;background:#fce7f3;">
-            <img src="${g.image}" alt="${g.name}" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.parentElement.innerHTML='<div style=\\'display:flex;align-items:center;justify-content:center;height:100%;font-size:2rem;\\'>🎁</div>'">
+            <img src="${esc(g.image)}" alt="${esc(g.name)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.parentElement.innerHTML='<div style=\\'display:flex;align-items:center;justify-content:center;height:100%;font-size:2rem;\\'>🎁</div>'">
           </div>
-          <div class="gift-name">${g.name}</div>
-          <div class="gift-price">KSH ${price.toLocaleString()}</div>
+          <div class="gift-name">${esc(g.name)}</div>
+          <div class="gift-price">KSH ${Number(price).toLocaleString()}</div>
           <div class="gift-progress-wrap"><div class="gift-progress-bar" style="width:${pct}%"></div></div>
-          <div class="gift-percent">${pct}% funded • KSH ${raised.toLocaleString()} raised</div>
-          <button class="gift-btn">🎀 Contribute</button>
+          <div class="gift-percent">${pct}% funded • KSH ${Number(raised).toLocaleString()} raised</div>
+          <button type="button" class="gift-btn" data-gift-id="${esc(g.id)}" onclick="event.stopPropagation(); openModal('${esc(g.id)}')">🎀 Contribute</button>
           ${funded ? '<div class="gift-fully-funded">🎉 Fully Funded!</div>' : ''}
         </div>
       `;
     }).join('');
   }
-renderGiftGrid();
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', renderGiftGrid);
+} else {
+  renderGiftGrid();
+}
+document.addEventListener('click', function(e) {
+  const card = e.target.closest('.gift-card[data-gift-id]');
+  if (!card) return;
+  const giftId = card.getAttribute('data-gift-id');
+  if (giftId) openModal(giftId);
+});
+document.addEventListener('keydown', function(e) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const card = e.target.closest('.gift-card[data-gift-id]');
+  if (!card) return;
+  e.preventDefault();
+  const giftId = card.getAttribute('data-gift-id');
+  if (giftId) openModal(giftId);
+});
 
 // ===================== MODAL =====================
 let activeGiftId = null;
+let pollTimer = null;
+let saveStatusTimer = null;
   function openModal(giftId) {
-    const gift = GIFTS.find(g => g.id === giftId);
-    if (!gift) return;
-    activeGiftId = giftId;
-    const raised = getGiftRaised(giftId);
-    document.getElementById('modalEmoji').innerHTML = gift.image ? `<img src="${gift.image}" alt="${gift.name}" style="width:60px;height:60px;border-radius:12px;object-fit:cover;">` : '🎁';
-    document.getElementById('modalGiftName').textContent = gift.name;
-    document.getElementById('modalGiftPrice').textContent = `KSH ${getGiftPrice(gift).toLocaleString()}`;
-    document.getElementById('modalGiftRaised').textContent = `KSH ${raised.toLocaleString()} raised so far`;
-    document.getElementById('contribName').value = '';
-    document.getElementById('contribAmount').value = '';
-    clearTimeout(saveStatusTimer);
-    document.getElementById('saveStatus').style.display = 'none';
-    document.getElementById('mpesaRefWrap').style.display = 'none';
-    document.getElementById('failedMsg').innerHTML = 'The payment was not completed.<br/>Please try again.';
-    document.getElementById('waitingStatus').textContent = 'Waiting for confirmation...';
-    document.getElementById('contribModal').classList.add('active');
-    confetti({ particleCount: 40, spread: 60, origin: { y: 0.7 }, colors: ['#f472b6', '#a7f3d0'] });
+    try {
+      const gift = (window.GIFTS || GIFTS || []).find(g => g.id === giftId);
+      if (!gift) return;
+      activeGiftId = giftId;
+      const raised = typeof getGiftRaised === 'function' ? getGiftRaised(giftId) : (giftRaised[giftId] || 0);
+      const price = typeof getGiftPrice === 'function' ? getGiftPrice(gift) : gift.price;
+      document.getElementById('modalEmoji').innerHTML = gift.image ? `<img src="${gift.image}" alt="${escHtml(gift.name)}" style="width:60px;height:60px;border-radius:12px;object-fit:cover;">` : '🎁';
+      document.getElementById('modalGiftName').textContent = gift.name;
+      document.getElementById('modalGiftPrice').textContent = `KSH ${Number(price).toLocaleString()}`;
+      document.getElementById('modalGiftRaised').textContent = `KSH ${Number(raised).toLocaleString()} raised so far`;
+      document.getElementById('contribName').value = '';
+      document.getElementById('contribAmount').value = '';
+      document.getElementById('contribPhone').value = '';
+      clearTimeout(saveStatusTimer);
+      document.getElementById('saveStatus').style.display = 'none';
+      document.getElementById('mpesaRefWrap').style.display = 'none';
+      document.getElementById('failedMsg').innerHTML = 'The payment was not completed.<br/>Please try again.';
+      document.getElementById('waitingStatus').textContent = 'Waiting for confirmation...';
+      showStep('stepForm');
+      document.getElementById('contribModal').classList.add('active');
+      if (typeof confetti === 'function') confetti({ particleCount: 40, spread: 60, origin: { y: 0.7 }, colors: ['#f472b6', '#a7f3d0'] });
+    } catch (e) {
+      console.error('[openModal]', e);
+      showToast('❌ Could not open contribution form. Please refresh.');
+    }
   }
+  window.openModal = openModal;
 function closeModal() {
   clearTimeout(saveStatusTimer);
   document.getElementById('contribModal').classList.remove('active');
   activeGiftId = null;
-  if (getPendingContribs().length > 0) {
+  if (typeof getPendingContribs === 'function' && getPendingContribs().length > 0) {
     showToast('⏳ Payment check continues in background. Keep this page open if possible.');
   }
-  // Reset modal back to form step
   setTimeout(() => {
-    showStep('stepForm');
+    if (typeof showStep === 'function') showStep('stepForm');
     const btn = document.getElementById('contribSubmitBtn');
-    btn.disabled = false;
-    btn.innerHTML = '<span>📲</span> Pay with M-Pesa';
-    document.getElementById('contribName').value   = '';
-    document.getElementById('contribPhone').value  = '';
-    document.getElementById('contribAmount').value = '';
-    document.getElementById('mpesaRefWrap').style.display = 'none';
-    document.getElementById('saveStatus').style.display = 'none';
+    if (btn) { btn.disabled = false; btn.innerHTML = '<span>📲</span> Pay with M-Pesa'; }
+    ['contribName','contribPhone','contribAmount'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    const refWrap = document.getElementById('mpesaRefWrap');
+    const saveStatus = document.getElementById('saveStatus');
+    if (refWrap) refWrap.style.display = 'none';
+    if (saveStatus) saveStatus.style.display = 'none';
   }, 300);
 }
-document.getElementById('contribModal').addEventListener('click', function(e) {
-  if (e.target === this) closeModal();
-});
+window.closeModal = closeModal;
+const contribModalEl = document.getElementById('contribModal');
+if (contribModalEl) contribModalEl.addEventListener('click', function(e) { if (e.target === this) closeModal(); });
 
 // ===================== TOAST =====================
 let toastTimer = null;
@@ -1535,8 +1565,6 @@ function showStep(id) {
 }
 
 // ===================== SUBMIT CONTRIBUTION — PayHero STK Push =====================
-let pollTimer = null;
-let saveStatusTimer = null;
 
 async function submitContribution() {
   const name   = document.getElementById('contribName').value.trim();
