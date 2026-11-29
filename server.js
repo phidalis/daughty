@@ -38,6 +38,37 @@ function getAuthToken() {
 console.log('[PayHero] Channel ID:', PAYHERO_CHANNEL);
 console.log('[PayHero] Auth Token set:', PAYHERO_AUTH_TOKEN ? 'YES' : 'NO');
 
+// ── Minimum contribution (editable in the admin panel) ────────
+const DEFAULT_MIN_CONTRIBUTION = Math.max(1, Number(process.env.MIN_CONTRIBUTION) || 50);
+let adminFirestore = null;
+
+try {
+  if (process.env.FIREBASE_SERVICE_ACCOUNT || process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+    const admin = require('firebase-admin');
+    const credential = process.env.FIREBASE_SERVICE_ACCOUNT
+      ? admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT))
+      : admin.credential.applicationDefault();
+    if (!admin.apps.length) admin.initializeApp({ credential, projectId: 'birthday-2895d' });
+    adminFirestore = admin.firestore();
+    console.log('[Config] Firestore admin connected — reading minAmount from siteConfig/main');
+  }
+} catch (e) {
+  console.warn('[Config] Firestore admin unavailable:', e.message);
+}
+
+async function resolveMinAmount(clientMin) {
+  const fallback = Math.max(1, Number(clientMin) || DEFAULT_MIN_CONTRIBUTION);
+  if (!adminFirestore) return fallback;
+  try {
+    const snap = await adminFirestore.collection('siteConfig').doc('main').get();
+    const value = Number(snap.data() && snap.data().minAmount);
+    if (Number.isFinite(value) && value >= 1) return value;
+  } catch (e) {
+    console.warn('[Config] Could not read minAmount:', e.message);
+  }
+  return fallback;
+}
+
 // ── In-memory payment store ───────────────────────────────────
 // Resets on restart. The browser keeps the reference and records the
 // contribution in Firestore once /status confirms SUCCESS.
@@ -57,8 +88,9 @@ app.post('/pay', async (req, res) => {
   if (!name || !phone || !amount || !giftId) {
     return res.status(400).json({ success: false, error: 'Missing required fields' });
   }
-  if (Number(amount) < 50) {
-    return res.status(400).json({ success: false, error: 'Minimum contribution is KES 50' });
+  const minAmount = await resolveMinAmount(req.body.minAmount);
+  if (Number(amount) < minAmount) {
+    return res.status(400).json({ success: false, error: 'Minimum contribution is KES ' + minAmount });
   }
 
   let tel = String(phone).replace(/\D/g, '');

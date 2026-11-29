@@ -64,6 +64,14 @@
   .toast { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(120px); background: #065f46; color: white; padding: 13px 24px; border-radius: 30px; font-weight: 800; font-size: 0.9rem; z-index: 99; transition: transform 0.35s ease; box-shadow: 0 8px 24px rgba(6,95,70,0.3); }
   .toast.show { transform: translateX(-50%) translateY(0); }
   .logout-row { display: flex; justify-content: flex-end; }
+  .admin-form { display: grid; grid-template-columns: 1.2fr 1.4fr 100px auto auto; gap: 10px; align-items: end; margin-bottom: 16px; }
+  @media (max-width: 700px) { .admin-form { grid-template-columns: 1fr; } }
+  .admin-form label { display: block; font-size: 0.74rem; font-weight: 800; color: var(--text-light); margin-bottom: 4px; }
+  .admin-form .input { width: 100%; }
+  .admin-form .btn { white-space: nowrap; }
+  .min-row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; max-width: 420px; }
+  .min-row label { display: block; font-size: 0.74rem; font-weight: 800; color: var(--text-light); margin-bottom: 4px; }
+  .min-row .input { width: 160px; }
 </style>
 </head>
 <body>
@@ -110,6 +118,34 @@
       <div style="margin-top:18px;"><button class="btn" id="saveGiftsBtn" onclick="saveGifts()">Save gift amounts</button></div>
     </div>
 
+    <div class="card">
+      <h2>🎀 Gift contributors</h2>
+      <div class="sub">Add someone manually (e.g. a cash gift), edit an entry, or delete it. Changes appear on the birthday site instantly.</div>
+      <div id="contribNotice"></div>
+      <div class="admin-form">
+        <div><label for="contribPersonName">Name</label><input class="input" id="contribPersonName" type="text" maxlength="40" placeholder="e.g. Aunt Mary"/></div>
+        <div><label for="contribGiftSelect">Gift</label><select class="input" id="contribGiftSelect"></select></div>
+        <div><label for="contribAmountAdmin">Amount (KSH)</label><input class="input" id="contribAmountAdmin" type="number" min="1" placeholder="500"/></div>
+        <button class="btn" id="addContribBtn" onclick="saveContributor()">➕ Add</button>
+        <button class="btn ghost" id="cancelContribBtn" onclick="cancelContributorEdit()" style="display:none;">Cancel</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Gift</th><th>Amount (KSH)</th><th>When</th><th>Actions</th></tr></thead>
+          <tbody id="contribRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>⚙️ Payment settings</h2>
+      <div class="sub">Set the minimum amount allowed for M-Pesa contributions.</div>
+      <div class="min-row">
+        <div style="flex:1 1 160px;"><label for="minAmountInput">Minimum contribution (KSH)</label><input class="input" id="minAmountInput" type="number" min="1" placeholder="50"/></div>
+        <button class="btn" id="saveMinBtn" onclick="saveMinAmount()">Save minimum</button>
+      </div>
+    </div>
+
     <div class="logout-row"><button class="btn ghost" onclick="logout()">Log out</button></div>
   </div>
 </div>
@@ -119,7 +155,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, collection, getDocs, doc, getDoc, setDoc, deleteDoc, deleteField, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc, deleteDoc, deleteField, updateDoc, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const app = initializeApp(window.FIREBASE_CONFIG);
 const auth = getAuth(app);
@@ -192,6 +228,8 @@ function showPanel() {
   loadSlides();
   loadMessages();
   loadGifts();
+  loadMinAmount();
+  loadContributors();
 }
 
 // ── Carousel images ──
@@ -333,7 +371,134 @@ async function saveGifts() {
   btn.disabled = false;
 }
 
-Object.assign(window, { login, logout, saveSlideUrl, resetSlide, deleteMessage, updateRowPreview, saveGifts });
+// ── Minimum contribution ──
+async function loadMinAmount() {
+  try {
+    const snap = await getDoc(doc(db, 'siteConfig', 'main'));
+    const value = Number(snap.data() && snap.data().minAmount);
+    document.getElementById('minAmountInput').value = Number.isFinite(value) && value >= 1 ? value : 50;
+  } catch (e) { showError(e); }
+}
+async function saveMinAmount() {
+  const min = Number(document.getElementById('minAmountInput').value);
+  if (!Number.isFinite(min) || min < 1) { toast('⚠️ Enter a minimum of at least 1'); return; }
+  const btn = document.getElementById('saveMinBtn');
+  btn.disabled = true;
+  try {
+    await setDoc(doc(db, 'siteConfig', 'main'), { minAmount: min }, { merge: true });
+    clearError();
+    toast('✅ Minimum contribution saved');
+  } catch (e) { toast('❌ ' + showError(e)); }
+  btn.disabled = false;
+}
+
+// ── Contributors ──
+let editingContribId = null;
+let contribCache = {};
+
+function giftOptions(selectedId) {
+  return (window.GIFTS || []).map(g => `<option value="${escHtml(g.id)}"${g.id === selectedId ? ' selected' : ''}>${escHtml(g.name)}</option>`).join('');
+}
+function resetContributorForm() {
+  editingContribId = null;
+  document.getElementById('contribPersonName').value = '';
+  document.getElementById('contribAmountAdmin').value = '';
+  document.getElementById('addContribBtn').textContent = '➕ Add';
+  document.getElementById('cancelContribBtn').style.display = 'none';
+}
+function contributorNotice(msg) {
+  document.getElementById('contribNotice').innerHTML = msg ? '<div class="notice">⚠️ ' + escHtml(msg) + '</div>' : '';
+}
+async function loadContributors() {
+  const host = document.getElementById('contribRows');
+  document.getElementById('contribGiftSelect').innerHTML = giftOptions();
+  try {
+    const snap = await getDocs(collection(db, 'contributions'));
+    const docs = snap.docs.slice().sort((a, b) => {
+      const at = a.data().createdAt;
+      const bt = b.data().createdAt;
+      const av = at && at.toMillis ? at.toMillis() : Number(at) || 0;
+      const bv = bt && bt.toMillis ? bt.toMillis() : Number(bt) || 0;
+      return bv - av;
+    });
+    contribCache = {};
+    docs.forEach(d => { contribCache[d.id] = d.data(); });
+    if (!docs.length) {
+      host.innerHTML = '<tr><td colspan="5" class="sub">No contributors yet.</td></tr>';
+      contributorNotice('');
+      return;
+    }
+    host.innerHTML = docs.map(d => {
+      const c = d.data();
+      const gift = (window.GIFTS || []).find(g => g.id === c.giftId);
+      const ts = c.createdAt && c.createdAt.toDate ? c.createdAt.toDate() : null;
+      const when = ts ? ts.toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : (c.time || '—');
+      return `
+        <tr>
+          <td>${escHtml(c.name)}</td>
+          <td>${escHtml(gift ? gift.name : (c.giftName || c.giftId))}</td>
+          <td>${Number(c.amount || 0).toLocaleString()}</td>
+          <td>${escHtml(when)}</td>
+          <td>
+            <button class="btn small ghost" onclick="editContribution('${escHtml(d.id)}')">Edit</button>
+            <button class="btn small danger" onclick="deleteContribution('${escHtml(d.id)}')">Delete</button>
+          </td>
+        </tr>`;
+    }).join('');
+    contributorNotice('');
+  } catch (e) { host.innerHTML = '<tr><td colspan="5">❌ ' + escHtml(showError(e)) + '</td></tr>'; }
+}
+function editContribution(id) {
+  const c = contribCache[id];
+  if (!c) return;
+  editingContribId = id;
+  document.getElementById('contribPersonName').value = c.name || '';
+  document.getElementById('contribGiftSelect').innerHTML = giftOptions(c.giftId);
+  document.getElementById('contribAmountAdmin').value = Number(c.amount) || '';
+  document.getElementById('addContribBtn').textContent = '💾 Save changes';
+  document.getElementById('cancelContribBtn').style.display = 'inline-block';
+  document.getElementById('contribPersonName').focus();
+}
+function cancelContributorEdit() { resetContributorForm(); }
+async function saveContributor() {
+  const name = document.getElementById('contribPersonName').value.trim();
+  const giftId = document.getElementById('contribGiftSelect').value;
+  const amount = Number(document.getElementById('contribAmountAdmin').value);
+  if (!name) { toast('⚠️ Enter a name'); return; }
+  if (!giftId) { toast('⚠️ Choose a gift'); return; }
+  if (!Number.isFinite(amount) || amount < 1) { toast('⚠️ Enter an amount of at least 1'); return; }
+  const gift = (window.GIFTS || []).find(g => g.id === giftId);
+  const data = { name, giftId, giftName: gift ? gift.name : giftId, amount };
+  const btn = document.getElementById('addContribBtn');
+  btn.disabled = true;
+  try {
+    if (editingContribId) {
+      await updateDoc(doc(db, 'contributions', editingContribId), data);
+      toast('✅ Contributor updated');
+    } else {
+      const ref = doc(collection(db, 'contributions'));
+      await setDoc(ref, Object.assign({}, data, { extRef: ref.id, manual: true, createdAt: serverTimestamp() }));
+      toast('✅ Contributor added');
+    }
+    resetContributorForm();
+    contributorNotice('');
+    clearError();
+    loadContributors();
+  } catch (e) { contributorNotice(showError(e)); toast('❌ ' + showError(e)); }
+  btn.disabled = false;
+}
+async function deleteContribution(id) {
+  if (!confirm('Delete this contributor?')) return;
+  try {
+    await deleteDoc(doc(db, 'contributions', id));
+    if (editingContribId === id) resetContributorForm();
+    toast('🗑️ Contributor deleted');
+    clearError();
+    loadContributors();
+  } catch (e) { toast('❌ ' + showError(e)); }
+}
+
+Object.assign(window, { login, logout, saveSlideUrl, resetSlide, deleteMessage, updateRowPreview, saveGifts, loadMinAmount, saveMinAmount, loadContributors, editContribution, cancelContributorEdit, saveContributor, deleteContribution });
 </script>
 </body>
 </html>

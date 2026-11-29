@@ -13,7 +13,7 @@
 <!-- Firebase SDK -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, addDoc, onSnapshot, doc, setDoc, updateDoc, increment, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, addDoc, onSnapshot, doc, setDoc, updateDoc, increment, arrayUnion, arrayRemove, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js";
 
   try {
@@ -30,6 +30,8 @@
     window._updateDoc = updateDoc;
     window._setDoc = setDoc;
     window._increment = increment;
+    window._arrayUnion = arrayUnion;
+    window._arrayRemove = arrayRemove;
     window._query = query;
     window._orderBy = orderBy;
     window._serverTimestamp = serverTimestamp;
@@ -956,7 +958,7 @@ window.addEventListener('load', () => {
 
   // ===================== GIFTS DATA =====================
   const GIFTS = window.GIFTS;
-  const siteConfig = { carousel: (window.DEFAULT_CAROUSEL || []).slice(), giftPrices: {}, giftRaised: {} };
+  const siteConfig = { carousel: (window.DEFAULT_CAROUSEL || []).slice(), giftPrices: {}, giftRaised: {}, minAmount: 50 };
 
 let giftRaised = {}; // will be populated from Firestore
 GIFTS.forEach(g => giftRaised[g.id] = 0);
@@ -1130,7 +1132,7 @@ setTimeout(() => {
 }, 2000);
 
 // ===================== DEMO RENDER =====================
-  function toggleLike(msgId, isDemo = false) {
+  async function toggleLike(msgId, isDemo = false) {
     if (isDemo) {
       const msg = DEMO_MESSAGES.find(m => m.id === msgId);
       if (msg) {
@@ -1146,31 +1148,25 @@ setTimeout(() => {
       }
       return;
     }
-    // For Firebase messages, we'll handle via data attributes
-    const msgEl = document.querySelector(`[data-msg-id="${msgId}"]`);
-    if (msgEl) {
-      const likeBtn = msgEl.querySelector('.like-btn');
-      const likeCount = msgEl.querySelector('.like-count');
-      const liked = likeBtn.classList.contains('liked');
-      if (liked) {
-        likeBtn.classList.remove('liked');
-        likeCount.textContent = Math.max(0, parseInt(likeCount.textContent) - 1);
-      } else {
-        likeBtn.classList.add('liked');
-        likeCount.textContent = parseInt(likeCount.textContent) + 1;
-        confetti({ particleCount: 20, spread: 40, origin: { y: 0.9 }, colors: ['#ec4899', '#f472b6'] });
-      }
-      // Store in localStorage for this session
-      const likesData = JSON.parse(localStorage.getItem('daughty_likes') || '{}');
-      if (!liked) {
-        likesData[msgId] = (likesData[msgId] || 0) + 1;
-        likesData[msgId + '_liked'] = true;
-      } else {
-        likesData[msgId] = Math.max(0, (likesData[msgId] || 1) - 1);
-        delete likesData[msgId + '_liked'];
-      }
-      localStorage.setItem('daughty_likes', JSON.stringify(likesData));
+    const btn = document.querySelector(`[data-msg-id="${msgId}"] .like-btn`);
+    if (!btn) return;
+    const liked = btn.getAttribute('data-liked') === 'true';
+    if (!window._db || !window._updateDoc || !window._arrayUnion) {
+      showToast('⚠️ Firebase is not connected — likes cannot be saved.');
+      return;
     }
+    btn.disabled = true;
+    try {
+      await window._updateDoc(window._doc(window._db, 'messages', msgId), {
+        likedBy: liked ? window._arrayRemove(SESSION_ID) : window._arrayUnion(SESSION_ID),
+        likes: window._increment(liked ? -1 : 1),
+      });
+      if (!liked) confetti({ particleCount: 20, spread: 40, origin: { y: 0.9 }, colors: ['#ec4899', '#f472b6'] });
+    } catch (e) {
+      console.error('[like]', e);
+      showToast('❌ Could not save your like. Try again.');
+    }
+    btn.disabled = false;
   }
 
   function renderDemoMessages() {
@@ -1230,22 +1226,21 @@ function initFirebaseListeners() {
         wall.innerHTML = '<div class="messages-empty">No messages yet — be the first! 💌</div>';
         return;
       }
-      const likesData = JSON.parse(localStorage.getItem('daughty_likes') || '{}');
       wall.innerHTML = snap.docs.map(d => {
         const m = d.data();
         const msgId = d.id;
         const timeStr = m.createdAt?.toDate ? formatTime(m.createdAt.toDate()) : 'Just now';
-        const localLikes = likesData[msgId] || 0;
-        const isLiked = likesData[msgId + '_liked'];
+        const isLiked = Array.isArray(m.likedBy) && m.likedBy.includes(SESSION_ID);
+        const likeCount = Math.max(0, Number(m.likes) || 0);
         return `
           <div class="message-bubble" data-msg-id="${msgId}">
             <div class="message-sender">💗 ${escHtml(m.name)}</div>
             <div class="message-text">${escHtml(m.text)}</div>
             <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
               <div class="message-time">🕐 ${timeStr}</div>
-              <button onclick="toggleLike('${msgId}', false)" class="like-btn ${isLiked ? 'liked' : ''}" style="background:none;border:none;cursor:pointer;font-size:0.9rem;display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:12px;transition:all 0.2s;">
+              <button onclick="toggleLike('${msgId}', false)" data-liked="${isLiked ? 'true' : 'false'}" class="like-btn ${isLiked ? 'liked' : ''}" style="background:none;border:none;cursor:pointer;font-size:0.9rem;display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:12px;transition:all 0.2s;">
                 <span style="font-size:1.1rem;">${isLiked ? '❤️' : '🤍'}</span>
-                <span class="like-count" style="font-weight:700;color:var(--deep-pink);">${localLikes}</span>
+                <span class="like-count" style="font-weight:700;color:var(--deep-pink);">${likeCount}</span>
               </button>
             </div>
           </div>
@@ -1309,6 +1304,8 @@ function initFirebaseListeners() {
       try {
         await window._addDoc(window._collection(window._db, 'messages'), {
           name, text,
+          likes: 0,
+          likedBy: [],
           createdAt: window._serverTimestamp()
         });
         document.getElementById('msgName').value = '';
@@ -1348,11 +1345,21 @@ function getGiftRaised(giftId) {
   if (override !== undefined && override !== null && override !== '' && Number.isFinite(Number(override))) return Number(override);
   return giftRaised[giftId] || 0;
 }
+function getMinAmount() {
+  const n = Number(siteConfig.minAmount);
+  return Number.isFinite(n) && n >= 1 ? n : 50;
+}
 function applySiteConfig() {
   siteConfig.carousel.forEach((src, i) => {
     const img = document.getElementById('carouselImg' + i);
     if (img && src) img.src = src;
   });
+  const min = getMinAmount();
+  const amountInput = document.getElementById('contribAmount');
+  if (amountInput) {
+    amountInput.min = min;
+    amountInput.placeholder = `Amount in KSH e.g. ${min * 10} (min ${min})`;
+  }
   renderGiftGrid();
 }
 function loadSiteConfig() {
@@ -1362,6 +1369,7 @@ function loadSiteConfig() {
     const data = snap.data() || {};
     siteConfig.giftPrices = data.giftPrices || {};
     siteConfig.giftRaised = data.giftRaised || {};
+    siteConfig.minAmount = data.minAmount === undefined ? 50 : data.minAmount;
     applySiteConfig();
   }, e => console.warn('[config]', e.message));
   for (let i = 1; i <= 3; i++) {
@@ -1391,7 +1399,8 @@ async function submitContribution() {
   const amount = parseInt(document.getElementById('contribAmount').value);
   if (!name)               { showToast('⚠️ Please enter your name!'); return; }
   if (!phone)              { showToast('⚠️ Please enter your M-Pesa number!'); return; }
-  if (!amount || amount < 50) { showToast('⚠️ Minimum contribution is KSH 50.'); return; }
+  const minAmount = getMinAmount();
+  if (!amount || amount < minAmount) { showToast('⚠️ Minimum contribution is KSH ' + minAmount + '.'); return; }
   if (!activeGiftId)       return;
 
   const gift = GIFTS.find(g => g.id === activeGiftId);
@@ -1404,7 +1413,7 @@ async function submitContribution() {
     const resp = await fetch(`${API_BASE}/pay`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, phone, amount, giftId: activeGiftId, giftName: gift?.name || activeGiftId }),
+      body: JSON.stringify({ name, phone, amount, giftId: activeGiftId, giftName: gift?.name || activeGiftId, minAmount }),
     });
     const data = await resp.json();
 
