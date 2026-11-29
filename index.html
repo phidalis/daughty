@@ -1070,11 +1070,17 @@ let activeGiftId = null;
     document.getElementById('modalGiftRaised').textContent = `KSH ${raised.toLocaleString()} raised so far`;
     document.getElementById('contribName').value = '';
     document.getElementById('contribAmount').value = '';
+    clearTimeout(saveStatusTimer);
+    document.getElementById('saveStatus').style.display = 'none';
+    document.getElementById('mpesaRefWrap').style.display = 'none';
+    document.getElementById('failedMsg').innerHTML = 'The payment was not completed.<br/>Please try again.';
+    document.getElementById('waitingStatus').textContent = 'Waiting for confirmation...';
     document.getElementById('contribModal').classList.add('active');
     confetti({ particleCount: 40, spread: 60, origin: { y: 0.7 }, colors: ['#f472b6', '#a7f3d0'] });
   }
 function closeModal() {
   clearInterval(pollTimer);
+  clearTimeout(saveStatusTimer);
   document.getElementById('contribModal').classList.remove('active');
   activeGiftId = null;
   // Reset modal back to form step
@@ -1087,6 +1093,7 @@ function closeModal() {
     document.getElementById('contribPhone').value  = '';
     document.getElementById('contribAmount').value = '';
     document.getElementById('mpesaRefWrap').style.display = 'none';
+    document.getElementById('saveStatus').style.display = 'none';
   }, 300);
 }
 document.getElementById('contribModal').addEventListener('click', function(e) {
@@ -1094,21 +1101,26 @@ document.getElementById('contribModal').addEventListener('click', function(e) {
 });
 
 // ===================== TOAST =====================
+let toastTimer = null;
 function showToast(msg) {
   const t = document.getElementById('toast');
+  clearTimeout(toastTimer);
   t.textContent = msg;
   t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 3500);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
 }
 
 // ===================== FIREBASE / DEMO SWITCH =====================
 let useFirebase = false;
+let firebaseNoticeTimer = null;
 
 function showFirebaseError(msg) {
   const notice = document.getElementById('firebaseNotice');
   if (!notice) return;
+  clearTimeout(firebaseNoticeTimer);
   notice.style.display = 'block';
   notice.innerHTML = '⚠️ <strong>Firebase issue:</strong> ' + msg;
+  firebaseNoticeTimer = setTimeout(() => { notice.style.display = 'none'; }, 6000);
 }
 
 window.addEventListener('firebaseReady', () => {
@@ -1392,6 +1404,7 @@ function showStep(id) {
 
 // ===================== SUBMIT CONTRIBUTION — PayHero STK Push =====================
 let pollTimer = null;
+let saveStatusTimer = null;
 
 async function submitContribution() {
   const name   = document.getElementById('contribName').value.trim();
@@ -1457,6 +1470,7 @@ function startPolling(reference, name, gift, amount) {
         // Record who contributed and for which gift, directly in Firestore.
         const saved = await recordContribution(name, amount, gift, data.mpesaRef, reference);
         const statusEl = document.getElementById('saveStatus');
+        clearTimeout(saveStatusTimer);
         statusEl.style.display = 'block';
         statusEl.style.color = saved === 'firebase' ? '#065f46' : '#b45309';
         statusEl.textContent = saved === 'firebase'
@@ -1464,6 +1478,7 @@ function startPolling(reference, name, gift, amount) {
           : saved === 'demo'
             ? '⚠️ Saved only in this browser — Firebase not connected'
             : '⚠️ Could not save to Firebase — see the notice below';
+        saveStatusTimer = setTimeout(() => { statusEl.style.display = 'none'; }, 6000);
         // Show success screen
         if (data.mpesaRef) {
           document.getElementById('mpesaRef').textContent = data.mpesaRef;

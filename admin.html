@@ -165,22 +165,30 @@ let carouselState = (window.DEFAULT_CAROUSEL || []).slice();
 function escHtml(str) {
   return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+let toastTimer = null;
 function toast(msg) {
   const el = document.getElementById('toast');
+  clearTimeout(toastTimer);
   el.textContent = msg;
   el.classList.add('show');
-  setTimeout(() => el.classList.remove('show'), 3200);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
 }
+let noticeTimer = null;
 function showError(e) {
   let msg = e && e.message ? e.message : String(e);
   if (e && e.code === 'permission-denied') {
     msg = 'Firebase denied access. Make sure you are signed in.';
   }
   const notice = document.getElementById('apiNotice');
-  if (notice) notice.innerHTML = '<div class="notice">⚠️ ' + escHtml(msg) + '</div>';
+  if (notice) {
+    clearTimeout(noticeTimer);
+    notice.innerHTML = '<div class="notice">⚠️ ' + escHtml(msg) + '</div>';
+    noticeTimer = setTimeout(clearError, 6000);
+  }
   return msg;
 }
 function clearError() {
+  clearTimeout(noticeTimer);
   const notice = document.getElementById('apiNotice');
   if (notice) notice.innerHTML = '';
 }
@@ -406,8 +414,12 @@ function resetContributorForm() {
   document.getElementById('addContribBtn').textContent = '➕ Add';
   document.getElementById('cancelContribBtn').style.display = 'none';
 }
+let contribNoticeTimer = null;
 function contributorNotice(msg) {
-  document.getElementById('contribNotice').innerHTML = msg ? '<div class="notice">⚠️ ' + escHtml(msg) + '</div>' : '';
+  clearTimeout(contribNoticeTimer);
+  const host = document.getElementById('contribNotice');
+  host.innerHTML = msg ? '<div class="notice">⚠️ ' + escHtml(msg) + '</div>' : '';
+  if (msg) contribNoticeTimer = setTimeout(() => { host.innerHTML = ''; }, 6000);
 }
 async function loadContributors() {
   const host = document.getElementById('contribRows');
