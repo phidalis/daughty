@@ -452,9 +452,28 @@
     100% { transform: scale(1); opacity: 1; }
   }
   .message-sender { font-weight: 800; color: var(--deep-pink); font-size: 0.9rem; margin-bottom: 4px; }
-  .message-text { font-size: 0.9rem; color: var(--text); line-height: 1.5; }
+  .message-text { font-size: 0.9rem; color: var(--text); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .message-time { font-size: 0.72rem; color: var(--text-light); margin-top: 4px; }
   .messages-empty { text-align: center; padding: 30px; color: var(--text-light); font-size: 0.9rem; }
+  .msg-actions { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:10px; }
+  .wish-reply { margin-top: 10px; padding: 10px 12px; background: rgba(255,255,255,0.75); border-radius: 12px; border-left: 3px solid var(--lavender); }
+  .wish-reply-label { font-size: 0.72rem; font-weight: 800; color: #7c3aed; margin-bottom: 2px; }
+  .wish-reply-text { font-size: 0.86rem; color: var(--text); line-height: 1.45; white-space: pre-wrap; }
+  .card-title-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+  .view-all-btn { background: linear-gradient(135deg, var(--hot-pink), var(--lavender)); color:#fff; border:none; border-radius:999px; padding:10px 16px; font-size:0.82rem; font-weight:800; cursor:pointer; font-family:'Nunito',sans-serif; white-space:nowrap; box-shadow: var(--shadow-sm); }
+  .view-all-btn:hover { opacity:.95; transform: translateY(-1px); }
+  .all-wishes-overlay { display:none; position:fixed; inset:0; background:rgba(74,25,66,0.4); backdrop-filter: blur(6px); z-index:1200; padding:0; }
+  .all-wishes-overlay.active { display:block; }
+  .all-wishes-modal { width:100vw; height:100dvh; max-width:none; margin:0; background:var(--cream); border-radius:0; box-shadow:none; display:flex; flex-direction:column; overflow:hidden; }
+  .all-wishes-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:20px 24px; background:linear-gradient(135deg,#fce7f3,#ede9fe); border-bottom:1px solid rgba(244,114,182,0.15); }
+  .all-wishes-head h3 { font-family:'Playfair Display',serif; font-size:clamp(1.5rem,3vw,2.2rem); color:var(--text); margin:0; }
+  .all-wishes-close { border:none; background:#fff; color:var(--deep-pink); width:44px; height:44px; border-radius:50%; font-size:1.6rem; cursor:pointer; box-shadow:var(--shadow-sm); flex:0 0 auto; }
+  .all-wishes-body { padding:20px 24px 28px; overflow:auto; flex:1; min-height:0; }
+  .all-wishes-body .messages-wall { max-height:none; height:auto; overflow:visible; padding-right:0; }
+  .all-wishes-body .message-text { display:block; -webkit-line-clamp:unset; overflow:visible; white-space:pre-wrap; }
+  @media (max-width: 640px) {
+    .all-wishes-head, .all-wishes-body { padding-left:16px; padding-right:16px; }
+  }
 
   /* CONTRIBUTIONS */
   .contrib-list {
@@ -883,8 +902,13 @@
 
   <!-- MESSAGES WALL (full width) -->
   <div class="card full-width" id="section-wishes">
-    <div class="card-title">🌸 Birthday Wishes Wall <span class="heart-pulse">💕</span></div>
-    <div class="card-sub">All the love pouring in for Daughty</div>
+    <div class="card-title-row">
+      <div>
+        <div class="card-title">🌸 Birthday Wishes Wall <span class="heart-pulse">💕</span></div>
+        <div class="card-sub">All the love pouring in for Daughty</div>
+      </div>
+      <button class="view-all-btn" onclick="openAllWishesModal()">View all wishes</button>
+    </div>
     <div class="messages-wall" id="messagesWall">
       <div class="messages-empty loading-dots">Loading wishes</div>
     </div>
@@ -900,6 +924,20 @@
   </div>
 
 </main>
+
+<div id="allWishesModal" class="all-wishes-overlay" onclick="if(event.target===this) closeAllWishesModal()">
+  <div class="all-wishes-modal">
+    <div class="all-wishes-head">
+      <h3>🌸 All Birthday Wishes</h3>
+      <button class="all-wishes-close" onclick="closeAllWishesModal()" aria-label="Close">×</button>
+    </div>
+    <div class="all-wishes-body">
+      <div class="messages-wall" id="allWishesWall">
+        <div class="messages-empty loading-dots">Loading wishes</div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <footer class="site-footer">
   <a href="admin.html">Admin</a>
@@ -978,7 +1016,7 @@ GIFTS.forEach(g => giftRaised[g.id] = 0);
   const SESSION_ID = localStorage.getItem('daughty_session');
 
   const DEMO_MESSAGES = [
-    { id: 'demo1', name: 'Aunt Grace', text: 'Happy birthday sweetheart! You make everyone smile 🌸', time: 'Just now', likes: 5, likedBy: [] },
+    { id: 'demo1', name: 'Aunt Grace', text: 'Happy birthday sweetheart! You make everyone smile 🌸', time: 'Just now', likes: 5, likedBy: [], replyText: 'Thank you Aunt Grace, I love you! 💕', repliedAt: 'Today' },
     { id: 'demo2', name: 'Uncle James', text: 'Wishing you the most magical birthday Daughty! 🎂✨', time: '2 min ago', likes: 3, likedBy: [] },
     { id: 'demo3', name: 'Grandma Rose', text: 'My darling girl, have the happiest of birthdays! I love you so much 💕', time: '5 min ago', likes: 7, likedBy: [] },
   ];
@@ -1195,28 +1233,38 @@ window.addEventListener('load', () => { reconcilePendingContributions(); startRe
     btn.disabled = false;
   }
 
+  function wishBubbleHtml(m, opts = {}) {
+    const liked = m.likedBy && m.likedBy.includes(SESSION_ID);
+    const likeCount = Math.max(0, Number(m.likes) || 0);
+    const replyHtml = m.replyText ? `<div class="wish-reply"><div class="wish-reply-label">💖 Daughty replied</div><div class="wish-reply-text">${escHtml(m.replyText)}</div>${m.repliedAt ? `<div class="message-time" style="margin-top:4px;">🕐 ${escHtml(m.repliedAt)}</div>` : ''}</div>` : '';
+    const likeAction = opts.demo ? `toggleLike('${escHtml(m.id)}', true)` : `toggleLike('${escHtml(m.id)}', false)`;
+    return `
+      <div class="message-bubble" data-msg-id="${escHtml(m.id)}">
+        <div class="message-sender">💗 ${escHtml(m.name)}</div>
+        <div class="message-text">${escHtml(m.text)}</div>
+        ${replyHtml}
+        <div class="msg-actions">
+          <button onclick="${likeAction}" data-liked="${liked ? 'true' : 'false'}" class="like-btn ${liked ? 'liked' : ''}" style="background:none;border:none;cursor:pointer;font-size:0.9rem;display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:12px;transition:all 0.2s;">
+            <span style="font-size:1.1rem;">${liked ? '❤️' : '🤍'}</span>
+            <span class="like-count" style="font-weight:700;color:var(--deep-pink);">${likeCount}</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
   function renderDemoMessages() {
     const wall = document.getElementById('messagesWall');
+    const allWall = document.getElementById('allWishesWall');
     if (DEMO_MESSAGES.length === 0) {
-      wall.innerHTML = '<div class="messages-empty">No messages yet — be the first! 💌</div>';
+      const empty = '<div class="messages-empty">No messages yet — be the first! 💌</div>';
+      wall.innerHTML = empty;
+      if (allWall) allWall.innerHTML = empty;
       return;
     }
-    wall.innerHTML = DEMO_MESSAGES.map(m => {
-      const liked = m.likedBy && m.likedBy.includes(SESSION_ID);
-      return `
-        <div class="message-bubble">
-          <div class="message-sender">💗 ${escHtml(m.name)}</div>
-          <div class="message-text">${escHtml(m.text)}</div>
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
-            <div class="message-time">🕐 ${m.time}</div>
-            <button onclick="toggleLike('${m.id}', true)" class="like-btn ${liked ? 'liked' : ''}" style="background:none;border:none;cursor:pointer;font-size:0.9rem;display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:12px;transition:all 0.2s;">
-              <span style="font-size:1.1rem;">${liked ? '❤️' : '🤍'}</span>
-              <span class="like-count" style="font-weight:700;color:var(--deep-pink);">${m.likes || 0}</span>
-            </button>
-          </div>
-        </div>
-      `;
-    }).join('');
+    const html = DEMO_MESSAGES.map(m => wishBubbleHtml(m, { demo: true })).join('');
+    wall.innerHTML = html;
+    if (allWall) allWall.innerHTML = html;
   }
 
 function renderDemoContribs() {
@@ -1252,26 +1300,17 @@ function initFirebaseListeners() {
         wall.innerHTML = '<div class="messages-empty">No messages yet — be the first! 💌</div>';
         return;
       }
-      wall.innerHTML = snap.docs.map(d => {
+      const html = snap.docs.map(d => {
         const m = d.data();
         const msgId = d.id;
         const timeStr = m.createdAt?.toDate ? formatTime(m.createdAt.toDate()) : 'Just now';
-        const isLiked = Array.isArray(m.likedBy) && m.likedBy.includes(SESSION_ID);
-        const likeCount = Math.max(0, Number(m.likes) || 0);
-        return `
-          <div class="message-bubble" data-msg-id="${msgId}">
-            <div class="message-sender">💗 ${escHtml(m.name)}</div>
-            <div class="message-text">${escHtml(m.text)}</div>
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
-              <div class="message-time">🕐 ${timeStr}</div>
-              <button onclick="toggleLike('${msgId}', false)" data-liked="${isLiked ? 'true' : 'false'}" class="like-btn ${isLiked ? 'liked' : ''}" style="background:none;border:none;cursor:pointer;font-size:0.9rem;display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:12px;transition:all 0.2s;">
-                <span style="font-size:1.1rem;">${isLiked ? '❤️' : '🤍'}</span>
-                <span class="like-count" style="font-weight:700;color:var(--deep-pink);">${likeCount}</span>
-              </button>
-            </div>
-          </div>
-        `;
+        const replyText = typeof m.replyText === 'string' ? m.replyText : '';
+        const repliedAt = m.repliedAt?.toDate ? formatTime(m.repliedAt.toDate()) : '';
+        return wishBubbleHtml({ id: msgId, name: m.name || '', text: m.text || '', time: timeStr, likes: m.likes || 0, likedBy: Array.isArray(m.likedBy) ? m.likedBy : [], replyText, repliedAt }, { demo: false });
       }).join('');
+      wall.innerHTML = html;
+      const allWall = document.getElementById('allWishesWall');
+      if (allWall) allWall.innerHTML = html;
     });
 
   // Contributions listener
@@ -1817,7 +1856,17 @@ async function recordContribution(entry) {
 
 // ===================== HELPERS =====================
 function escHtml(str) {
-  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  return String(str == null ? '' : str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function openAllWishesModal() {
+  document.getElementById('allWishesModal').classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeAllWishesModal() {
+  document.getElementById('allWishesModal').classList.remove('active');
+  document.body.style.overflow = '';
 }
 function formatTime(date) {
   const diff = Math.floor((Date.now() - date) / 1000);

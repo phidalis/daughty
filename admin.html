@@ -293,22 +293,56 @@ async function loadMessages() {
       host.innerHTML = '<div class="sub">No messages yet.</div>';
       return;
     }
-    host.innerHTML = snap.docs.map(d => {
-      const m = d.data();
-      const ts = m.createdAt && m.createdAt.toDate ? m.createdAt.toDate() : null;
-      const when = ts ? ts.toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Just now';
-      return `
-        <div class="msg">
-          <div class="msg-main">
-            <div class="msg-name">💗 ${escHtml(m.name)}</div>
-            <div class="msg-text">${escHtml(m.text)}</div>
-            <div class="msg-time">🕐 ${escHtml(when)}</div>
-          </div>
-          <button class="btn small danger" onclick="deleteMessage('${escHtml(d.id)}')">Delete</button>
-        </div>`;
-    }).join('');
+      host.innerHTML = snap.docs.map(d => {
+        const m = d.data();
+        const ts = m.createdAt && m.createdAt.toDate ? m.createdAt.toDate() : null;
+        const when = ts ? ts.toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Just now';
+        const replyText = typeof m.replyText === 'string' ? m.replyText : '';
+        const repliedAt = m.repliedAt && m.repliedAt.toDate ? m.repliedAt.toDate().toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+        return `
+          <div class="msg">
+            <div class="msg-main">
+              <div class="msg-name">💗 ${escHtml(m.name)}</div>
+              <div class="msg-text">${escHtml(m.text)}</div>
+              <div class="msg-time">🕐 ${escHtml(when)}</div>
+              <div class="reply-wrap">
+                <label for="reply-${escHtml(d.id)}" style="display:block;font-size:0.74rem;font-weight:800;color:var(--text-light);margin:10px 0 4px;">Daughty's reply</label>
+                <textarea class="input" id="reply-${escHtml(d.id)}" rows="3" maxlength="400" style="width:100%;resize:vertical;" placeholder="Write a reply that will show on home...">${escHtml(replyText)}</textarea>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                  <button class="btn small" onclick="saveReply('${escHtml(d.id)}')">Save reply</button>
+                  ${replyText ? `<button class="btn small ghost" onclick="clearReply('${escHtml(d.id)}')">Clear reply</button>` : ''}
+                </div>
+                ${repliedAt ? `<div class="msg-time" style="margin-top:6px;">Replied: ${escHtml(repliedAt)}</div>` : ''}
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button class="btn small danger" onclick="deleteMessage('${escHtml(d.id)}')">Delete</button>
+            </div>
+          </div>`;
+      }).join('');
   } catch (e) { host.innerHTML = '<div class="notice">❌ ' + escHtml(showError(e)) + '</div>'; }
 }
+async function saveReply(id) {
+  const el = document.getElementById('reply-' + id);
+  const replyText = el ? el.value.trim() : '';
+  if (!replyText) { toast('⚠️ Write a reply first, or use Clear reply'); return; }
+  try {
+    await updateDoc(doc(db, 'messages', id), { replyText: replyText.slice(0, 400), repliedAt: serverTimestamp() });
+    toast('✅ Reply saved');
+    clearError();
+    loadMessages();
+  } catch (e) { toast('❌ ' + showError(e)); }
+}
+
+async function clearReply(id) {
+  try {
+    await updateDoc(doc(db, 'messages', id), { replyText: deleteField(), repliedAt: deleteField() });
+    toast('✅ Reply cleared');
+    clearError();
+    loadMessages();
+  } catch (e) { toast('❌ ' + showError(e)); }
+}
+
 async function deleteMessage(id) {
   if (!confirm('Delete this birthday wish?')) return;
   try {
@@ -510,7 +544,7 @@ async function deleteContribution(id) {
   } catch (e) { toast('❌ ' + showError(e)); }
 }
 
-Object.assign(window, { login, logout, saveSlideUrl, resetSlide, deleteMessage, updateRowPreview, saveGifts, loadMinAmount, saveMinAmount, loadContributors, editContribution, cancelContributorEdit, saveContributor, deleteContribution });
+Object.assign(window, { login, logout, saveSlideUrl, resetSlide, deleteMessage, saveReply, clearReply, updateRowPreview, saveGifts, loadMinAmount, saveMinAmount, loadContributors, editContribution, cancelContributorEdit, saveContributor, deleteContribution });
 </script>
 </body>
 </html>
