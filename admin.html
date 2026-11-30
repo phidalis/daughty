@@ -58,6 +58,16 @@
   .reply-badge { display: inline-block; font-size: 0.7rem; font-weight: 800; color: #065f46; background: #d1fae5; padding: 2px 9px; border-radius: 20px; margin-bottom: 6px; }
   .reply-count { font-size: 0.7rem; color: var(--text-light); font-weight: 700; margin-left: auto; }
   .msg-side { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .add-contrib { display: grid; grid-template-columns: 1.3fr 1.3fr 0.8fr 1fr auto; gap: 10px; align-items: end; padding: 16px; border-radius: 18px; background: linear-gradient(135deg, var(--soft-pink), #ede9fe); margin-bottom: 18px; }
+  .add-contrib label { display: block; font-size: 0.7rem; font-weight: 800; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .add-contrib input[type="number"] { width: 100%; }
+  @media (max-width: 760px) { .add-contrib { grid-template-columns: 1fr 1fr; } .add-contrib .btn { grid-column: 1 / -1; } }
+  @media (max-width: 460px) { .add-contrib { grid-template-columns: 1fr; } }
+  .contrib-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .contrib-tools select { width: auto; min-width: 180px; }
+  .contrib-summary { font-size: 0.8rem; font-weight: 800; color: var(--deep-pink); }
+  .contrib-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  #contribRows input[type="number"] { width: 110px; }
   .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; min-width: 620px; }
   th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--soft-pink); font-size: 0.84rem; vertical-align: middle; }
@@ -103,6 +113,29 @@
       <div class="sub">Messages posted on the home page. Reply as Daughty (shows as “Daughty replied” on the site) or delete any you don't want.</div>
       <div id="msgNotice"></div>
       <div id="messageList"><div class="sub">Loading…</div></div>
+    </div>
+
+    <div class="card">
+      <h2>🧾 Gift contributors</h2>
+      <div class="sub">Add people who gave outside M-Pesa (cash, bank, in person) or fix any entry. Changes show on the birthday site straight away and count toward each gift's progress. If a gift has a number in “Contributed (KSH)” in the table below, its progress bar uses that number instead.</div>
+      <div id="contribNotice"></div>
+      <div class="add-contrib">
+        <div><label for="newContribName">Contributor name</label><input class="input" id="newContribName" maxlength="40" placeholder="e.g. Aunt Grace" /></div>
+        <div><label for="newContribGift">Gift</label><select class="input" id="newContribGift"></select></div>
+        <div><label for="newContribAmount">Amount (KSH)</label><input class="input" id="newContribAmount" type="number" min="1" max="150000" step="1" placeholder="500" /></div>
+        <div><label for="newContribRef">Reference (optional)</label><input class="input" id="newContribRef" maxlength="30" placeholder="Cash / M-Pesa code" /></div>
+        <button class="btn" id="addContribBtn" onclick="addContributor()">➕ Add</button>
+      </div>
+      <div class="contrib-tools">
+        <div class="contrib-summary" id="contribSummary">Loading…</div>
+        <select class="input" id="contribFilter" onchange="renderContributors()"></select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Contributor</th><th>Gift</th><th>Amount (KSH)</th><th></th></tr></thead>
+          <tbody id="contribRows"><tr><td colspan="4">Loading…</td></tr></tbody>
+        </table>
+      </div>
     </div>
 
     <div class="card">
@@ -199,6 +232,7 @@ function showPanel() {
   loadSlides();
   loadMessages();
   loadGifts();
+  loadContributors();
 }
 
 // ── Carousel images ──
@@ -381,7 +415,135 @@ async function saveGifts() {
   btn.disabled = false;
 }
 
-Object.assign(window, { login, logout, saveSlideUrl, resetSlide, deleteMessage, saveReply, removeReply, updateReplyCount, updateRowPreview, saveGifts });
+// ── Gift contributors (add / edit / delete) ──
+const MAX_CONTRIB = 150000;
+let contribCache = [];
+
+function giftOptions(selectedId) {
+  const gifts = window.GIFTS || [];
+  const unknown = selectedId && !gifts.some(g => g.id === selectedId)
+    ? `<option value="${escHtml(selectedId)}" selected>${escHtml(selectedId)} (unknown gift)</option>` : '';
+  return unknown + gifts.map(g => `<option value="${escHtml(g.id)}"${g.id === selectedId ? ' selected' : ''}>${escHtml(g.name)}</option>`).join('');
+}
+function setupContribForm() {
+  document.getElementById('newContribGift').innerHTML = '<option value="">Choose a gift…</option>' + giftOptions('');
+  document.getElementById('contribFilter').innerHTML = '<option value="">All gifts</option>' + giftOptions('');
+}
+function checkContribInput(name, giftId, amount) {
+  if (!name) return 'Enter the contributor’s name';
+  if (name.length > 40) return 'Name is too long (max 40 characters)';
+  if (!giftId || !(window.GIFTS || []).some(g => g.id === giftId)) return 'Choose a gift';
+  if (!Number.isInteger(amount) || amount < 1) return 'Enter a whole amount of at least KSH 1';
+  if (amount > MAX_CONTRIB) return 'Amount cannot be more than KSH ' + MAX_CONTRIB.toLocaleString();
+  return null;
+}
+function contribMillis(c) { return c.createdAt && c.createdAt.toMillis ? c.createdAt.toMillis() : 0; }
+
+async function loadContributors() {
+  const host = document.getElementById('contribRows');
+  if (!document.getElementById('newContribGift').options.length) setupContribForm();
+  try {
+    const snap = await getDocs(collection(db, 'contributions'));
+    contribCache = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    contribCache.sort((a, b) => contribMillis(b) - contribMillis(a));
+    document.getElementById('contribNotice').innerHTML = '';
+    renderContributors();
+    refreshGiftActuals();
+  } catch (e) {
+    document.getElementById('contribNotice').innerHTML = '<div class="notice">❌ ' + escHtml(showError(e)) + '</div>';
+    host.innerHTML = '';
+  }
+}
+function renderContributors() {
+  const host = document.getElementById('contribRows');
+  const filter = document.getElementById('contribFilter').value;
+  const rows = contribCache.filter(c => !filter || c.giftId === filter);
+  const total = rows.reduce((t, c) => t + (Number(c.amount) || 0), 0);
+  document.getElementById('contribSummary').textContent =
+    rows.length + (rows.length === 1 ? ' contributor' : ' contributors') + ' · KSH ' + total.toLocaleString();
+  if (!rows.length) {
+    host.innerHTML = '<tr><td colspan="4" class="sub" style="padding:16px 8px;">No contributors yet — add one above 💝</td></tr>';
+    return;
+  }
+  host.innerHTML = rows.map(c => {
+    const id = escHtml(c.id);
+    const ref = c.mpesaRef ? `<div class="sub" style="margin:4px 0 0;font-size:0.7rem;">Ref: ${escHtml(c.mpesaRef)}</div>` : '';
+    return `
+      <tr data-cid="${id}">
+        <td><input class="input" data-f="name" maxlength="40" value="${escHtml(c.name || '')}" />${ref}</td>
+        <td><select class="input" data-f="gift">${giftOptions(c.giftId)}</select></td>
+        <td><input class="input" data-f="amount" type="number" min="1" max="${MAX_CONTRIB}" step="1" value="${Number(c.amount) || 0}" /></td>
+        <td><div class="contrib-row-actions">
+          <button class="btn small" onclick="saveContributor('${id}', this)">Save</button>
+          <button class="btn small danger" onclick="deleteContributor('${id}')">Delete</button>
+        </div></td>
+      </tr>`;
+  }).join('');
+}
+// keep the gift table's "Actual payments" figures current without wiping unsaved edits there
+function refreshGiftActuals() {
+  const totals = {};
+  contribCache.forEach(c => { if (c.giftId) totals[c.giftId] = (totals[c.giftId] || 0) + (Number(c.amount) || 0); });
+  document.querySelectorAll('#giftRows tr[data-id]').forEach(row => {
+    const t = totals[row.getAttribute('data-id')] || 0;
+    const small = row.querySelector('.gift-name-cell small');
+    if (small) small.textContent = 'Actual payments: KSH ' + t.toLocaleString();
+    const raised = row.querySelector('[data-field="raised"]');
+    if (raised) { raised.placeholder = t; updateRowPreview(raised); }
+  });
+}
+async function addContributor() {
+  const name = document.getElementById('newContribName').value.trim();
+  const giftId = document.getElementById('newContribGift').value;
+  const amount = Number(document.getElementById('newContribAmount').value);
+  const ref = document.getElementById('newContribRef').value.trim().slice(0, 30);
+  const problem = checkContribInput(name, giftId, amount);
+  if (problem) { toast('⚠️ ' + problem); return; }
+  const gift = window.GIFTS.find(g => g.id === giftId);
+  const id = 'MANUAL-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })
+                + ' ' + now.toLocaleDateString('en-KE', { day: '2-digit', month: 'short' });
+  const btn = document.getElementById('addContribBtn');
+  btn.disabled = true;
+  try {
+    await setDoc(doc(db, 'contributions', id), {
+      name, amount, giftId, giftName: gift.name,
+      mpesaRef: ref || null, extRef: id, manual: true,
+      time: timeStr, createdAt: serverTimestamp(),
+    });
+    toast('✅ ' + name + ' added to ' + gift.name);
+    ['newContribName', 'newContribAmount', 'newContribRef'].forEach(i => document.getElementById(i).value = '');
+    await loadContributors();
+  } catch (e) { toast('❌ ' + showError(e)); }
+  btn.disabled = false;
+}
+async function saveContributor(id, btn) {
+  const row = document.querySelector(`#contribRows tr[data-cid="${CSS.escape(id)}"]`);
+  const name = row.querySelector('[data-f="name"]').value.trim();
+  const giftId = row.querySelector('[data-f="gift"]').value;
+  const amount = Number(row.querySelector('[data-f="amount"]').value);
+  const problem = checkContribInput(name, giftId, amount);
+  if (problem) { toast('⚠️ ' + problem); return; }
+  const gift = window.GIFTS.find(g => g.id === giftId);
+  btn.disabled = true;
+  try {
+    await updateDoc(doc(db, 'contributions', id), { name, giftId, giftName: gift.name, amount });
+    toast('✅ Contributor updated');
+    await loadContributors();
+  } catch (e) { toast('❌ ' + showError(e)); btn.disabled = false; }
+}
+async function deleteContributor(id) {
+  const c = contribCache.find(x => x.id === id);
+  if (!confirm('Delete ' + (c ? c.name + '’s' : 'this') + ' contribution? It will disappear from the birthday site and the gift total.')) return;
+  try {
+    await deleteDoc(doc(db, 'contributions', id));
+    toast('🗑️ Contribution deleted');
+    await loadContributors();
+  } catch (e) { toast('❌ ' + showError(e)); }
+}
+
+Object.assign(window, { addContributor, saveContributor, deleteContributor, renderContributors, login, logout, saveSlideUrl, resetSlide, deleteMessage, saveReply, removeReply, updateReplyCount, updateRowPreview, saveGifts });
 </script>
 </body>
 </html>
