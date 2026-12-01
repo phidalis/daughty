@@ -20,6 +20,7 @@
     { id: 'photoshoot', image: 'images/photoshoot.jpg', name: 'Mini Photoshoot', price: 1000 },
     { id: 'cake', image: 'images/cake.jpg', name: 'Small Birthday Cake', price: 950 },
     { id: 'date', image: 'images/date.jpg', name: 'Simple Date', price: 1000 },
+    { id: 'sanitary_towels', image: 'images/sanitary_towels.jpg', name: 'Sanitary Towels', price: 700 },
   ];
 
   const DEFAULT_CAROUSEL = [
