@@ -116,6 +116,15 @@
     </div>
 
     <div class="card">
+      <h2>💰 Minimum contribution</h2>
+      <div class="sub">The smallest amount a guest can pay per contribution. Applies on the birthday site and on the payment server straight after you save.</div>
+      <div class="add-contrib">
+        <div><label for="minContribInput">Minimum (KSH)</label><input class="input" id="minContribInput" type="number" min="1" max="150000" step="1" placeholder="50" /></div>
+        <button class="btn" id="saveMinContribBtn" onclick="saveMinContribution()">Save minimum</button>
+      </div>
+    </div>
+
+    <div class="card">
       <h2>🧾 Gift contributors</h2>
       <div class="sub">Add people who gave outside M-Pesa (cash, bank, in person) or fix any entry. Changes show on the birthday site straight away and count toward each gift's progress. If a gift has a number in “Contributed (KSH)” in the table below, its progress bar uses that number instead.</div>
       <div id="contribNotice"></div>
@@ -232,6 +241,7 @@ function showPanel() {
   loadSlides();
   loadMessages();
   loadGifts();
+  loadMinContribution();
   loadContributors();
 }
 
@@ -415,6 +425,29 @@ async function saveGifts() {
   btn.disabled = false;
 }
 
+// ── Minimum contribution ──
+const DEFAULT_MIN_CONTRIB = 50;
+async function loadMinContribution() {
+  try {
+    const snap = await getDoc(doc(db, 'siteConfig', 'main'));
+    const n = Number((snap.data() || {}).minContribution);
+    document.getElementById('minContribInput').value = Number.isFinite(n) && n >= 1 ? n : DEFAULT_MIN_CONTRIB;
+  } catch (e) { showError(e); }
+}
+async function saveMinContribution() {
+  const btn = document.getElementById('saveMinContribBtn');
+  const n = Math.floor(Number(document.getElementById('minContribInput').value));
+  if (!Number.isFinite(n) || n < 1 || n > 150000) { toast('⚠️ Enter a minimum between 1 and 150000'); return; }
+  btn.disabled = true;
+  try {
+    await setDoc(doc(db, 'siteConfig', 'main'), { minContribution: n }, { merge: true });
+    document.getElementById('minContribInput').value = n;
+    toast('✅ Minimum is now KSH ' + n.toLocaleString());
+    clearError();
+  } catch (e) { toast('❌ ' + showError(e)); }
+  btn.disabled = false;
+}
+
 // ── Gift contributors (add / edit / delete) ──
 const MAX_CONTRIB = 150000;
 let contribCache = [];
@@ -543,7 +576,7 @@ async function deleteContributor(id) {
   } catch (e) { toast('❌ ' + showError(e)); }
 }
 
-Object.assign(window, { addContributor, saveContributor, deleteContributor, renderContributors, login, logout, saveSlideUrl, resetSlide, deleteMessage, saveReply, removeReply, updateReplyCount, updateRowPreview, saveGifts });
+Object.assign(window, { addContributor, saveContributor, deleteContributor, renderContributors, login, logout, saveSlideUrl, resetSlide, deleteMessage, saveReply, removeReply, updateReplyCount, updateRowPreview, saveGifts, saveMinContribution });
 </script>
 </body>
 </html>

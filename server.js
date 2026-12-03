@@ -48,6 +48,30 @@ console.log('[PayHero] Auth Token set:', PAYHERO_AUTH_TOKEN ? 'YES' : 'NO');
 const paymentStore = {};
 const PAYMENT_TIMEOUT_MS = 120000;
 
+// ── Minimum contribution (editable from the admin page) ──────
+// Read from Firestore siteConfig/main via the public REST API (same doc the
+// browser already reads), cached for 30s. Falls back to the last known value.
+const FIREBASE_PROJECT_ID = 'birthday-2895d';
+const DEFAULT_MIN_CONTRIBUTION = 50;
+let minContribCache = { value: DEFAULT_MIN_CONTRIBUTION, fetchedAt: 0 };
+
+async function getMinContribution() {
+  if (Date.now() - minContribCache.fetchedAt < 30000) return minContribCache.value;
+  try {
+    const { data } = await axios.get(
+      `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/siteConfig/main`,
+      { timeout: 5000 }
+    );
+    const f = data && data.fields && data.fields.minContribution;
+    const n = f ? Number(f.integerValue !== undefined ? f.integerValue : f.doubleValue) : NaN;
+    minContribCache = { value: Number.isFinite(n) && n >= 1 ? n : DEFAULT_MIN_CONTRIBUTION, fetchedAt: Date.now() };
+  } catch (e) {
+    console.warn('[Config] Could not read minContribution, using', minContribCache.value, '-', e.message);
+    minContribCache.fetchedAt = Date.now();
+  }
+  return minContribCache.value;
+}
+
 // ── Health check ──────────────────────────────────────────────
 app.get('/health', (req, res) => res.json({ ok: true, service: 'birthday-payment-api' }));
 
@@ -61,8 +85,9 @@ app.post('/pay', async (req, res) => {
   if (!name || !phone || !amount || !giftId) {
     return res.status(400).json({ success: false, error: 'Missing required fields' });
   }
-  if (Number(amount) < 50) {
-    return res.status(400).json({ success: false, error: 'Minimum contribution is KES 50' });
+  const minContribution = await getMinContribution();
+  if (Number(amount) < minContribution) {
+    return res.status(400).json({ success: false, error: 'Minimum contribution is KES ' + minContribution });
   }
 
   let tel = String(phone).replace(/\D/g, '');

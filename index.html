@@ -1019,7 +1019,7 @@ window.addEventListener('load', () => {
 
   // ===================== GIFTS DATA =====================
   const GIFTS = window.GIFTS;
-  const siteConfig = { carousel: (window.DEFAULT_CAROUSEL || []).slice(), giftPrices: {}, giftRaised: {} };
+  const siteConfig = { carousel: (window.DEFAULT_CAROUSEL || []).slice(), giftPrices: {}, giftRaised: {}, minContribution: 50 };
 
 let giftRaised = {}; // will be populated from Firestore
 GIFTS.forEach(g => giftRaised[g.id] = 0);
@@ -1445,6 +1445,11 @@ function applySiteConfig() {
     const img = document.getElementById('carouselImg' + i);
     if (img && src) img.src = src;
   });
+  const amtInput = document.getElementById('contribAmount');
+  if (amtInput) {
+    amtInput.min = siteConfig.minContribution;
+    amtInput.placeholder = 'Amount in KSH e.g. 500 (min ' + siteConfig.minContribution + ')';
+  }
   renderGiftGrid();
 }
 function loadSiteConfig() {
@@ -1454,6 +1459,8 @@ function loadSiteConfig() {
     const data = snap.data() || {};
     siteConfig.giftPrices = data.giftPrices || {};
     siteConfig.giftRaised = data.giftRaised || {};
+    const minC = Number(data.minContribution);
+    siteConfig.minContribution = Number.isFinite(minC) && minC >= 1 ? minC : 50;
     applySiteConfig();
   }, e => console.warn('[config]', e.message));
   for (let i = 1; i <= 3; i++) {
@@ -1505,7 +1512,7 @@ async function submitContribution() {
   const amount = parseInt(document.getElementById('contribAmount').value);
   if (!name)               { showToast('⚠️ Please enter your name!'); return; }
   if (!phone)              { showToast('⚠️ Please enter your M-Pesa number!'); return; }
-  if (!amount || amount < 20) { showToast('⚠️ Minimum contribution is KSH 20.'); return; }
+  if (!amount || amount < siteConfig.minContribution) { showToast('⚠️ Minimum contribution is KSH ' + siteConfig.minContribution + '.'); return; }
   if (!activeGiftId)       return;
 
   const gift = GIFTS.find(g => g.id === activeGiftId);
