@@ -1505,7 +1505,7 @@ async function submitContribution() {
   const amount = parseInt(document.getElementById('contribAmount').value);
   if (!name)               { showToast('⚠️ Please enter your name!'); return; }
   if (!phone)              { showToast('⚠️ Please enter your M-Pesa number!'); return; }
-  if (!amount || amount < 50) { showToast('⚠️ Minimum contribution is KSH 50.'); return; }
+  if (!amount || amount < 20) { showToast('⚠️ Minimum contribution is KSH 20.'); return; }
   if (!activeGiftId)       return;
 
   const gift = GIFTS.find(g => g.id === activeGiftId);
